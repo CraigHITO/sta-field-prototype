@@ -57,7 +57,7 @@
           <div class="sub">${esc(e.location)}</div></div></div>`;
     }).join("");
     $app.innerHTML = `
-      <header class="hdr"><div class="hdr-sub">My day</div><h1>${todayLabel()}</h1>
+      <header class="hdr"><img class="logo" src="icons/logo-white.png" alt="HITO"><div class="hdr-sub">My day</div><h1>${todayLabel()}</h1>
         <div class="hdr-sub">${esc(SAMPLE.sta.name)} &middot; ${esc(SAMPLE.sta.region)}</div></header>
       <div class="legend"><span class="dot itomic"></span>ITOMIC visit <span class="dot outlook"></span>Outlook</div>
       <section class="list">${rows}</section>`;

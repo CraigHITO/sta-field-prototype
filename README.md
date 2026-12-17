@@ -15,3 +15,8 @@ v2 (18 Dec 2026 NZ): TSV write-up now follows the live "TSV write up" Copilot St
 Learner screen follows the live "TSV Brief" agent: Learner (name, notes, finals cohort), Programme (status, units and credits remaining, Prepare for Finals and over-duration flags, last completed unit, next workshop), Tracker, Last TSV notes, Recent notes. Email and employer are never shown. The simulated record uses the Dataverse table oa_trainingsitevisit and columns oa_quarterlyprogress, oas_postvisitoutcome2, oas_previous3mthperiodreview, oas_planofthecoming3monthperiod2 (from the agent's instructions); location and next visit date columns are TBC. The STA picks the quarterly progress rating.
 
 Known limits: drafting is keyword rules standing in for the AI step, so live speech gives rougher drafts than the samples. Unit numbers and titles are made up (99xxx). ITOMIC table and column names are still TBC. Lead fields are placeholders until the ITOMIC lead form is confirmed. Interface look is unchanged pending Craig's layout decision.
+
+## v3 styling (18 December 2026)
+- Warm neutral theme with rounder corners. Dark theme follows the phone's light or dark setting.
+- Font: Nunito Sans, self-hosted in `fonts/` (SIL Open Font Licence, see `fonts/OFL.txt`) so it works offline.
+- App icon: the HITO arc only, black on white. This is a new lock-up and needs Marketing's OK before any wider release.
