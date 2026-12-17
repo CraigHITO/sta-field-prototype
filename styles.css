@@ -67,3 +67,4 @@ input[type=checkbox]{accent-color:#000}
 .card.staff{border:2px solid #000;background:#d4d5d7}
 input[data-visit]{width:100%;font:inherit;font-size:16px;border:1px solid #3f3f41;border-radius:4px;padding:10px;background:#FCFCFD}
 .card ol{margin:4px 0;padding-left:22px}
+.flagline{font-weight:700;margin:8px 0 4px;padding:6px 8px;border-left:4px solid #000;background:#d4d5d7}

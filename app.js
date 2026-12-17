@@ -48,7 +48,6 @@
             <div class="time">${e.start}<br><span>${e.end}</span></div>
             <div class="body"><div class="src">ITOMIC &middot; ${e.type}</div>
               <div class="title">${esc(L.name)}</div>
-              <div class="sub">${esc(L.employer)}</div>
               <div class="sub">${esc(e.location)}</div>${flag}</div>
             <div class="chev">&rsaquo;</div></button>`;
       }
@@ -69,33 +68,41 @@
   }
 
   // ---------- Learner card ----------
+  // Pre-visit brief follows the live "TSV Brief" Copilot Studio agent (Craig, 18 Dec 2026).
+  // Never shows the learner's email or employer.
   function viewLearner(id) {
     setTab("day");
     const L = SAMPLE.learners[id];
     if (!L) return go("#day");
     state.learnerId = id; state.mode = "TSV";
-    const pct = Math.round((L.unitsDone / L.unitsTotal) * 100);
+    const B = L.brief, P = B.programme;
+    const over = P.status === "Continuing" && new Date(P.expectedEnd) < new Date();
+    const row = (k, v) => v ? `<div class="row"><span>${esc(k)}</span><b>${esc(v)}</b></div>` : "";
     $app.innerHTML = `
       <header class="hdr"><button class="back" data-back="#day">&lsaquo; My day</button>
-        <h1>${esc(L.name)}</h1><div class="hdr-sub">${esc(L.programme)}</div></header>
-      <section class="card">
-        <div class="row"><span>Employer</span><b>${esc(L.employer)}</b></div>
-        <div class="row"><span>Contact</span><b>${esc(L.employerContact)}</b></div>
-        <div class="row"><span>Started</span><b>${esc(L.started)}</b></div>
-      </section>
-      <section class="card"><h2>Progress</h2>
-        <div class="bar"><div style="width:${pct}%"></div></div>
-        <div class="muted">${L.unitsDone} of ${L.unitsTotal} units complete</div>
-        <h3>Units in focus</h3><ul>${L.units.map((u) => `<li>${esc(u.num)} - ${esc(u.title)}</li>`).join("")}</ul></section>
-      <section class="card"><h2>Last visit, ${esc(L.lastVisit.date)}</h2><p>${esc(L.lastVisit.notes)}</p></section>
-      <section class="card"><h2>Open concerns</h2>${L.concerns.length ? `<ul>${L.concerns.map((c) => `<li class="warn-text">${esc(c)}</li>`).join("")}</ul>` : `<p class="muted">None</p>`}</section>
+        <div class="hdr-sub">Learner TSV prep</div><h1>${esc(L.name)}</h1></header>
+      <section class="card"><h2>Learner</h2>
+        ${row("Name", L.name)}${row("Notes", B.notes)}${row("Finals cohort", B.finalsCohort)}</section>
+      <section class="card"><h2>Programme</h2>
+        ${row("Programme", P.name)}${row("Start date", P.start)}${row("Status", P.status)}
+        ${row("Units remaining", String(P.unitsRemaining))}${row("Credits remaining", String(P.creditsRemaining))}
+        ${P.unitsRemaining < 5 ? `<p class="flagline">Flag: fewer than 5 units. Prepare for Finals.</p>` : ""}
+        ${over ? `<p class="flagline">Over duration. Expected completion was ${esc(P.expectedEnd)}.</p>` : ""}
+        <p class="small">Last completed unit: ${B.lastCompleted ? esc(B.lastCompleted.name + " (" + B.lastCompleted.credits + " credits) - reported " + B.lastCompleted.reported) : "none reported"}</p>
+        ${B.workshop ? `<p class="small">Upcoming workshop: ${esc(B.workshop)}</p>` : ""}</section>
+      <section class="card"><h2>Tracker</h2>
+        <p class="small">${B.tracker ? "Latest element: " + esc(B.tracker.element + " - " + B.tracker.outcome + " - " + B.tracker.date) : "No completed element on record"}</p></section>
+      <section class="card"><h2>Last TSV notes</h2>
+        ${B.lastTSV ? `<p class="small"><b>${esc(B.lastTSV.date)}</b> &middot; ${esc(B.lastTSV.rating)}</p><p>${esc(B.lastTSV.summary)}</p>` : `<p class="muted">None on record</p>`}</section>
+      <section class="card"><h2>Recent notes</h2>
+        ${B.recent.length ? `<ul>${B.recent.map((n) => `<li>${esc(n[0])} - ${esc(n[1])}: ${esc(n[2])}</li>`).join("")}</ul>` : `<p class="muted small">No notes in the last 90 days</p>`}
+        ${B.older.length ? `<h3>Older (last 12 months)</h3><ul>${B.older.map((o) => `<li>${esc(o)}</li>`).join("")}</ul>` : ""}</section>
       <section class="card consent"><h2>Before recording</h2>
         <label><input type="checkbox" id="c1"> Learner has agreed to this visit being recorded</label>
-        <label><input type="checkbox" id="c2"> Employer representative present has agreed (if joining)</label></section>
+        <label><input type="checkbox" id="c2"> Trainer or employer present has agreed (if joining)</label></section>
       <div class="actions"><button class="btn primary" id="start" disabled>Start TSV recording</button></div>`;
-    const c1 = document.getElementById("c1"), c2 = document.getElementById("c2"), start = document.getElementById("start");
-    const upd = () => { start.disabled = !c1.checked; };
-    c1.onchange = upd; c2.onchange = upd;
+    const c1 = document.getElementById("c1"), start = document.getElementById("start");
+    c1.onchange = () => { start.disabled = !c1.checked; };
     start.onclick = () => { resetCapture(); go("#record"); };
     bindBack();
   }
@@ -384,6 +391,9 @@
       <section class="card"><h2>Visit details</h2><p class="muted small">Each is its own ITOMIC field.</p>
         ${d.visit.map((v, i) => `<label class="field"><span>${esc(v[0])}</span><input data-visit="${i}" value="${esc(v[1])}"></label>`).join("")}
       </section>
+      <section class="card"><h2>Quarterly progress</h2>
+        <div class="seg">${["At Expectations", "Below Expectations"].map((r) => `<button data-rate="${r}" class="${d.rating === r ? "on" : ""}">${r}</button>`).join("")}</div>
+        <p class="muted small">Set by you. Not drafted from the transcript.</p></section>
       ${d.sections.map((sec, i) => `<section class="card">
         <div class="sec-top"><h2>${i + 1}. ${esc(sec.title)}</h2>${count(sec.key, sec.text)}</div>
         <textarea data-sec="${i}" rows="${Math.min(18, Math.max(4, sec.text.split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 36)), 0) + 1))}">${esc(sec.text)}</textarea>
@@ -404,6 +414,7 @@
       const sec = d.sections[+x.dataset.sec]; sec.text = x.value;
       const n = document.getElementById("n-" + sec.key); n.textContent = x.value.length + " / " + LIMITS[sec.key]; n.classList.toggle("over", x.value.length > LIMITS[sec.key]);
     });
+    $app.querySelectorAll("[data-rate]").forEach((b) => b.onclick = () => { d.rating = b.dataset.rate; $app.querySelectorAll("[data-rate]").forEach((x) => x.classList.toggle("on", x === b)); });
     const st = $app.querySelector("[data-staff]"); if (st) st.oninput = () => { d.staffNote = st.value; };
     $app.querySelectorAll("[data-copy]").forEach((b) => b.onclick = () => {
       const txt = d.sections[+b.dataset.copy].text;
@@ -411,6 +422,7 @@
     });
     document.getElementById("confirm").onclick = () => {
       const over = d.sections.filter((x) => x.text.length > LIMITS[x.key]);
+      if (!d.rating) { alert("Choose the quarterly progress rating first."); return; }
       if (over.length && !confirm(over.map((x) => x.title).join(", ") + " is over the ITOMIC limit. Send anyway?")) return;
       confirmSend();
     };
@@ -438,10 +450,17 @@
       entity: "lead (ITOMIC table name TBC)",
       fields: Object.fromEntries(d.fields.map((f) => [f[0], f[1]]))
     } : {
-      entity: "Training Site Visit (ITOMIC table name TBC)",
+      entity: "oa_trainingsitevisit",
       learner: SAMPLE.learners[state.learnerId].name,
       visitDetails: Object.fromEntries(d.visit),
-      fields: Object.fromEntries(d.sections.map((x) => [x.title, x.text])),
+      fields: {
+        oa_quarterlyprogress: d.rating,
+        oas_postvisitoutcome2: d.sections[0].text,
+        oas_previous3mthperiodreview: d.sections[1].text,
+        oas_planofthecoming3monthperiod2: d.sections[2].text,
+        statuscodename: "Completed"
+      },
+      columnNamesTBC: "Location and next visit date columns",
       notes: d.staffNote || undefined,
       autopopulatedByITOMIC: d.auto.map((a) => a[0]),
       employerCopy: "ITOMIC sends the learner and employer a copy after processing"

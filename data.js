@@ -26,6 +26,16 @@ const SAMPLE = {
         { num: "99022", title: "Advanced cutting (sample)", key: /advanced cutting,/i },
         { num: "99023", title: "Salon consultation (sample)", key: /consultation unit/i }
       ],
+      brief: {
+        notes: "", finalsCohort: "Q4 2027 (sample)",
+        programme: { name: "Commercial Hairdressing L3 (sample)", start: "2 March 2026", status: "Continuing", unitsRemaining: 10, creditsRemaining: 62, expectedEnd: "30 November 2027" },
+        lastCompleted: { name: "Salon hygiene (sample)", credits: 4, reported: "12 November 2026" },
+        workshop: "Wellington : Colour Workshop : 20/01/2027",
+        tracker: { element: "Colour placement (sample)", outcome: "Competent", date: "28 November 2026" },
+        lastTSV: { date: "16 October 2026", rating: "At Expectations", summary: "Good progress on colour; colour correction theory under way. Plan was to put the colour correction practical in for grading and start advanced cutting." },
+        recent: [["4 December 2026", "Phone call", "Learner confirmed colour correction practical photos sent to HITO Support."], ["10 November 2026", "Workshop", "Attended the HITO colour workshop."]],
+        older: ["September 2026 - evidence photos filed for salon hygiene unit"]
+      },
       lastVisit: { date: "16 Oct 2026", notes: "Good progress on colour. Planned assessment for colour correction next visit. Employer happy with attendance." },
       concerns: []
     },
@@ -38,6 +48,16 @@ const SAMPLE = {
         { num: "99107", title: "Beard design (sample)", key: /beard design/i },
         { num: "99108", title: "Hot towel shave (sample)", key: /hot towel shave/i }
       ],
+      brief: {
+        notes: "Prefers text before visits (sample)", finalsCohort: "",
+        programme: { name: "Barbering (sample)", start: "14 July 2026", status: "Continuing", unitsRemaining: 13, creditsRemaining: 81, expectedEnd: "14 July 2028" },
+        lastCompleted: { name: "Clipper fades (sample)", credits: 6, reported: "2 December 2026" },
+        workshop: "",
+        tracker: { element: "Beard shaping (sample)", outcome: "Not yet competent", date: "26 November 2026" },
+        lastTSV: { date: "22 October 2026", rating: "Below Expectations", summary: "Behind plan by about two units. Agreed a weekly practice model on Tuesdays." },
+        recent: [["2 December 2026", "Result", "Clipper fades practical marked completed."]],
+        older: ["August 2026 - enrolment documents filed (sample)"]
+      },
       lastVisit: { date: "22 Oct 2026", notes: "Behind plan by about two units. Agreed weekly practice model on Tuesdays." },
       concerns: ["Progress behind plan (from last visit)"]
     },
@@ -50,6 +70,16 @@ const SAMPLE = {
         { num: "99321", title: "Facial treatments (sample)", key: /facial treatments/i },
         { num: "99322", title: "Waxing (sample)", key: /waxing unit|unit 99322/i }
       ],
+      brief: {
+        notes: "", finalsCohort: "Q1 2027 (sample)",
+        programme: { name: "Beauty (sample)", start: "3 February 2025", status: "Continuing", unitsRemaining: 3, creditsRemaining: 18, expectedEnd: "1 December 2026" },
+        lastCompleted: { name: "Skin analysis (sample)", credits: 5, reported: "9 December 2026" },
+        workshop: "Wellington : Finals Prep : 15/02/2027",
+        tracker: { element: "Facial case study (sample)", outcome: "Competent", date: "5 December 2026" },
+        lastTSV: { date: "1 November 2026", rating: "At Expectations", summary: "Close to completion. Discussed final assessments and graduation timing." },
+        recent: [],
+        older: ["October 2026 - attended HITO skin workshop", "August 2026 - waxing attestation form received"]
+      },
       lastVisit: { date: "1 Nov 2026", notes: "Close to completion. Discussed final assessments and graduation timing." },
       concerns: []
     }
