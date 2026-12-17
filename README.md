@@ -10,4 +10,6 @@ Not yet tested: live microphone speech-to-text on the STA Android phone (needs H
 
 Branding: HITO design system, internal mode (greyscale, Aptos, square corners). No logo file is in the design system yet, so none is shown.
 
-Known limits: concern flags and field drafting are keyword rules standing in for the AI step. ITOMIC field names are placeholders until the TSV and lead schemas are confirmed.
+v2 (18 Dec 2026 NZ): TSV write-up now follows the live "TSV write up" Copilot Studio agent. Visit details (location, visit date and time, next visit date) as their own fields, then exactly three ITOMIC fields with character counts against the 4,000 limit: POST VISIT OUTCOME (unit checklist with status tags), REVIEW OF PREVIOUS THREE MONTHS (IN SALON, TRAINING), PLAN FOR THE COMING THREE MONTH PERIOD (TRAINING PLAN plus the template practical assessment paragraph). Sensitive employment matters go to a separate staff note for the ITOMIC Notes section, reworded wording is listed in a language note, and gaps are listed under "To strengthen this draft" rather than printed in the fields. Each field has a copy button.
+
+Known limits: drafting is keyword rules standing in for the AI step, so live speech gives rougher drafts than the samples. Unit numbers and titles are made up (99xxx). ITOMIC table and column names are still TBC. Lead fields are placeholders until the ITOMIC lead form is confirmed. Interface look is unchanged pending Craig's layout decision.
