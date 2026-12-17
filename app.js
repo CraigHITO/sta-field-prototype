@@ -54,7 +54,8 @@
       return `${travel}<div class="event outlook">
           <div class="time">${e.start}<br><span>${e.end}</span></div>
           <div class="body"><div class="src">Outlook</div><div class="title">${esc(e.title)}</div>
-          <div class="sub">${esc(e.location)}</div></div></div>`;
+          <div class="sub">${esc(e.location)}</div>
+          ${e.teamsMeetingId ? `<div class="small muted">Meeting ID ${esc(e.teamsMeetingId)}</div><button class="teams" data-teams="${e.id}">Join in Teams</button>` : ""}</div></div>`;
     }).join("");
     $app.innerHTML = `
       <header class="hdr"><img class="logo" src="icons/logo-white.png" alt="HITO"><div class="hdr-sub">My day</div><h1>${todayLabel()}</h1>
@@ -64,6 +65,11 @@
     $app.querySelectorAll("[data-ev]").forEach((b) => b.onclick = () => {
       const ev = SAMPLE.events.find((x) => x.id === b.dataset.ev);
       state.eventId = ev.id; go("#learner/" + ev.learnerId);
+    });
+    // Live version: open the meeting's Teams join link from Outlook (Graph onlineMeeting.joinUrl), which opens the Teams app.
+    $app.querySelectorAll("[data-teams]").forEach((b) => b.onclick = () => {
+      const ev = SAMPLE.events.find((x) => x.id === b.dataset.teams);
+      alert("Prototype: this would open the Teams app and join meeting ID " + ev.teamsMeetingId + ".");
     });
   }
 

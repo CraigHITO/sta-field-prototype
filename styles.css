@@ -88,3 +88,5 @@ input[type=checkbox]{accent-color:var(--accent)}
 .count{font-size:13px;color:var(--muted);white-space:nowrap}.count.over{color:var(--softink);background:var(--soft);padding:1px 8px;border-radius:99px;font-weight:800}
 .card.staff{border:1.5px solid var(--accent);background:var(--soft)}
 .flagline{font-weight:800;margin:8px 0 4px;padding:8px 12px;border-radius:var(--rs);background:var(--soft);color:var(--softink)}
+.teams{display:inline-flex;align-items:center;gap:8px;margin-top:8px;padding:9px 16px;border:0;border-radius:99px;background:#5b5fc7;color:#fff;font:inherit;font-weight:800;font-size:14.5px;cursor:pointer}
+.teams::before{content:"";width:16px;height:12px;border-radius:3px;background:#fff;-webkit-mask:none;box-shadow:inset 0 0 0 2px #5b5fc7}

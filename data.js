@@ -6,7 +6,7 @@ const SAMPLE = {
 
   // Events for "today". Times are local. source: "outlook" or "itomic".
   events: [
-    { id: "e1", source: "outlook", start: "08:30", end: "09:00", title: "Team check-in (Teams)", location: "Online" },
+    { id: "e1", source: "outlook", start: "08:30", end: "09:00", title: "Team check-in", location: "Microsoft Teams meeting", teamsMeetingId: "000 111 222 333 (sample)" },
     { id: "e2", source: "itomic", start: "09:30", end: "10:15", type: "TSV", learnerId: "L1", location: "Studio Sample, 12 Example St, Petone", travelMins: 15 },
     { id: "e3", source: "itomic", start: "11:00", end: "11:45", type: "TSV", learnerId: "L2", location: "Fade Lab (sample), 4 Demo Rd, Lower Hutt", travelMins: 10 },
     { id: "e4", source: "outlook", start: "12:30", end: "13:00", title: "Lunch / travel", location: "" },
