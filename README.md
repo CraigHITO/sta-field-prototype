@@ -22,3 +22,11 @@ Known limits: drafting is keyword rules standing in for the AI step, so live spe
 - App icon: the HITO arc only, black on white. This is a new lock-up and needs Marketing's OK before any wider release.
 - Flow is record, check the draft, Post to ITOMIC. No raw record data is shown to the STA. The post updates the scheduled visit and leaves it Scheduled: the STA checks it and marks it Completed in ITOMIC, which starts the flow to TEC (Craig, 18 December 2026: the final check is not automated).
 - My day shows a Join in Teams button on Outlook meetings that have a Teams meeting ID. In the prototype it shows a message; the live version would open the meeting's Teams join link from Outlook, which opens the Teams app.
+
+## v4 AI drafting (18 December 2026)
+- TSV drafts come from HITO's Copilot Studio "TSV Write-up" agent once it is connected (see SETUP-AI.md). The STA signs in with their HITO Microsoft account. No secrets or HITO IDs are in this repository.
+- The agent's reply is split into visit details, the three ITOMIC fields, staff note, language note and the strengthen list (agent-parse.js, tests in test/parse.test.js: `node --test test/parse.test.js`).
+- The STA can answer the strengthen questions in the app and the agent redrafts.
+- Fallback: the keyword-rule draft, with a notice saying why, when the agent is not set up, the STA is signed out, offline, or the agent fails.
+- Vendored libraries in vendor/ (MSAL Browser 5.31.2, Copilot Studio client 1.10.2, MIT).
+- Not yet tested against the live agent: needs the app registration and agent details from HITO.
