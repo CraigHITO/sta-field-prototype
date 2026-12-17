@@ -383,58 +383,52 @@
   }
 
   // ---------- Review ----------
-  // ---------- AI drafting: TSV Write-up agent (Copilot Studio) ----------
-  // The agent owns the write-up rules. The keyword rules above are only the fallback when the agent is not set up,
-  // the STA is not signed in, the phone is offline, or the agent fails.
-  const AGENT_PROGRAMME = { CHD: "Commercial Hairdressing", BAR: "Barbering", BEA: "Beauty", PST: "Professional Stylist (Hairdressing)" };
+  // ---------- AI drafting: HITO's drafting function in HITO's Azure ----------
+  // The format rules live in api/src/prompt.js. The keyword rules above are only the fallback when AI drafting is not
+  // set up, the STA is not signed in, the phone is offline, or the call fails.
+  const AI_PROGRAMME = { CHD: "Commercial Hairdressing", BAR: "Barbering", BEA: "Beauty", PST: "Professional Stylist (Hairdressing)" };
 
-  function useAgent() { return !!(window.TSVAgent && TSVAgent.configured() && TSVAgent.userName() && navigator.onLine); }
+  function useAgent() { return !!(window.TSVAI && TSVAI.configured() && TSVAI.userName() && navigator.onLine); }
 
   function pendingState() { return { mode: state.mode, eventId: state.eventId, learnerId: state.learnerId, transcript: state.transcript, seconds: state.seconds, hash: "#review" }; }
 
-  // What is sent: programme, visit date, time and location, and the STA's notes. The app adds no learner identifiers
-  // (name, ID, email): ITOMIC autopopulates those. Anything the STA says aloud is in the notes.
-  function agentMessage() {
+  // What is sent: programme, visit date, time and location, the learner's unit list (number and title, from ITOMIC)
+  // and the STA's notes. The app adds no learner identifiers (name, ID, email). Anything said aloud is in the notes.
+  function aiPayload() {
     const L = SAMPLE.learners[state.learnerId];
     const ev = SAMPLE.events.find((e) => e.id === state.eventId);
-    return [
-      "Programme: " + (AGENT_PROGRAMME[L.programmeKey] || L.programme),
-      "Visit date and time: " + longDate(new Date()) + (ev ? " - " + ampm(ev.start) : ""),
-      "Location: " + (ev && ev.location ? ev.location : "not given"),
-      "",
-      "My notes from the visit (dictated on my phone with speech-to-text, so a word may be misheard):",
-      state.transcript,
-      "",
-      "Please draft the write-up now."
-    ].join("\n");
+    const p = {
+      programme: AI_PROGRAMME[L.programmeKey] || L.programme,
+      visitDate: longDate(new Date()), visitTime: ev ? ampm(ev.start) : "", location: ev && ev.location ? ev.location : "",
+      units: L.units.map((u) => ({ num: u.num, title: u.title })),
+      transcript: state.transcript
+    };
+    if (L.programmeKey === "CHD" && L.phase) p.phaseLine = L.phase;
+    return p;
   }
 
-  function mergeAgent(base, p, reply) {
-    const d = base;
+  function applyAI(d, r) {
     d.source = "agent";
-    d.agentReply = reply;
-    if (p.sections.length) d.sections = d.sections.map((s) => p.sections.find((x) => x.key === s.key) || s);
-    if (p.visit.location) d.visit[0][1] = p.visit.location;
-    if (p.visit.when) d.visit[1][1] = p.visit.when;
-    if (p.visit.next) d.visit[2][1] = p.visit.next;
-    d.staffNote = p.staffNote || "";
-    d.language = p.language;
-    d.strengthen = p.strengthen;
+    d.sections = d.sections.map((s) => Object.assign({}, s, { text: r[s.key] != null ? r[s.key] : s.text }));
+    if (r.visit) { if (r.visit.location) d.visit[0][1] = r.visit.location; if (r.visit.when) d.visit[1][1] = r.visit.when; if (r.visit.next) d.visit[2][1] = r.visit.next; }
+    d.staffNote = r.staffNote || "";
+    d.language = r.language || [];
+    d.strengthen = (r.strengthen || []).slice(0, 6);
+    delete d.notice;
     return d;
   }
 
   function agentNotice(d) {
-    if (d.notice) return `<section class="card note"><p class="small">${esc(d.notice)}</p>
-      ${d.needSignIn ? `<button class="btn" id="agent-signin">Sign in with Microsoft</button>` : ""}
-      ${d.unreadReply ? `<details><summary class="small">What the agent said</summary><p class="small" style="white-space:pre-wrap">${esc(d.unreadReply)}</p></details>` : ""}</section>`;
-    return "";
+    if (!d.notice) return "";
+    return `<section class="card note"><p class="small">${esc(d.notice)}</p>
+      ${d.needSignIn ? `<button class="btn" id="agent-signin">Sign in with Microsoft</button>` : ""}</section>`;
   }
 
   function busyView(title, sub) {
     $app.innerHTML = `
       <header class="hdr"><h1>${esc(title)}</h1><div class="hdr-sub">${esc(sub)}</div></header>
       <section class="card center pad"><div class="spinner" aria-hidden="true"></div>
-        <p>Your TSV Write-up agent is drafting the three ITOMIC fields.</p><p class="muted small">This usually takes under a minute.</p></section>`;
+        <p>Splitting your notes into the three ITOMIC fields.</p><p class="muted small">This usually takes under a minute.</p></section>`;
   }
 
   function fallback(reason, extra) {
@@ -446,13 +440,11 @@
     state.agentBusy = true;
     const startedFor = state.transcript;
     busyView("Drafting TSV write-up", SAMPLE.learners[state.learnerId].name);
-    TSVAgent.draft(agentMessage()).then((reply) => {
-      const p = TSVParse.parseAgentReply(reply);
-      if (!p.found.length) fallback("The agent replied without a write-up (it may have asked a question).", { unreadReply: reply });
-      else state.draft = mergeAgent(draftTSV(startedFor), p, reply);
+    TSVAI.draft(aiPayload()).then((r) => {
+      state.draft = applyAI(draftTSV(startedFor), r);
     }).catch((e) => {
-      if (e.code === "signin") fallback("Sign in again to draft with the TSV Write-up agent.", { needSignIn: true });
-      else fallback("The TSV Write-up agent could not be reached (" + e.message + ").");
+      if (e.code === "signin") fallback("Sign in again to use AI drafting.", { needSignIn: true });
+      else fallback("AI drafting is not available right now (" + e.message + ").");
     }).then(() => {
       state.agentBusy = false;
       if (location.hash === "#review" && state.transcript === startedFor) viewReview();
@@ -463,44 +455,43 @@
     if (!answers) { alert("Type an answer first."); return; }
     const d = state.draft;
     const btn = document.getElementById("redraft"); btn.disabled = true; btn.textContent = "Redrafting...";
-    TSVAgent.followUp(answers).then((reply) => {
-      const p = TSVParse.parseAgentReply(reply);
-      if (!p.found.length && !p.strengthen.length) { alert("The agent did not reissue any fields. Its reply:\n\n" + reply.slice(0, 600)); return; }
-      p.sections.forEach((x) => { const i = d.sections.findIndex((s) => s.key === x.key); if (i >= 0) d.sections[i] = x; });
-      if (p.visit.location) d.visit[0][1] = p.visit.location;
-      if (p.visit.when) d.visit[1][1] = p.visit.when;
-      if (p.visit.next) d.visit[2][1] = p.visit.next;
-      if (p.staffNote) d.staffNote = p.staffNote;
-      if (p.language.length) d.language = d.language.concat(p.language);
-      d.strengthen = p.strengthen;
+    const prev = { visit: { location: d.visit[0][1], when: d.visit[1][1], next: d.visit[2][1] }, staffNote: d.staffNote, strengthen: d.strengthen };
+    d.sections.forEach((s) => { prev[s.key] = s.text; });
+    TSVAI.draft(Object.assign(aiPayload(), { previousDraft: prev, answers })).then((r) => {
+      const lang = d.language;
+      applyAI(d, r);
+      d.language = lang.concat(d.language.filter((x) => !lang.some((y) => y.from === x.from)));
       viewReview();
-    }).catch((e) => alert("Redraft failed: " + e.message)).then(() => { const b = document.getElementById("redraft"); if (b) { b.disabled = false; b.textContent = "Send answers and redraft"; } });
+    }).catch((e) => {
+      alert("Redraft failed: " + e.message);
+      const b = document.getElementById("redraft"); if (b) { b.disabled = false; b.textContent = "Send answers and redraft"; }
+    });
   }
 
-  // ---------- Settings: connect the TSV Write-up agent ----------
+  // ---------- Settings: connect AI drafting ----------
   function viewSettings() {
     setTab("records");
-    const c = TSVAgent.getConfig(), who = TSVAgent.userName();
-    const labels = { tenantId: "Directory (tenant) ID", clientId: "Application (client) ID", environmentId: "Power Platform environment ID", agentIdentifier: "Agent schema name", directConnectUrl: "Or: agent connection string (Channels > Web app)" };
+    const c = TSVAI.getConfig(), who = TSVAI.userName();
+    const labels = { tenantId: "Directory (tenant) ID", clientId: "App (client) ID", apiScope: "Drafting API scope (api://.../access_as_user)", apiUrl: "Drafting function address (https://.../api/draft-tsv)" };
     $app.innerHTML = `
       <header class="hdr"><button class="back" data-back="#records">&lsaquo; Back</button><h1>AI drafting</h1>
-        <div class="hdr-sub">Connect the TSV Write-up agent</div></header>
+        <div class="hdr-sub">Split notes into the ITOMIC layout</div></header>
       <section class="card"><h2>Status</h2>
-        <p>${!TSVAgent.configured() ? "Not set up. Drafts use the offline keyword rules." : who ? "Signed in as <b>" + esc(who) + "</b>. Drafts come from the agent." : "Set up, not signed in. Drafts use the offline keyword rules until you sign in."}</p>
-        ${TSVAgent.configured() ? (who ? `<button class="btn" id="signout">Sign out</button>` : `<button class="btn primary" id="signin">Sign in with Microsoft</button>`) : ""}</section>
+        <p>${!TSVAI.configured() ? "Not set up. Drafts use the offline keyword rules." : who ? "Signed in as <b>" + esc(who) + "</b>. Drafts use AI in HITO's Azure." : "Set up, not signed in. Drafts use the offline keyword rules until you sign in."}</p>
+        ${TSVAI.configured() ? (who ? `<button class="btn" id="signout">Sign out</button>` : `<button class="btn primary" id="signin">Sign in with Microsoft</button>`) : ""}</section>
       <section class="card"><h2>Connection</h2>
-        <p class="muted small">From HITO's Entra app registration and Copilot Studio (Settings > Advanced > Metadata). Kept on this phone only. None of these is a password.</p>
-        ${TSVAgent.FIELDS.map((k) => `<label class="field"><span>${labels[k]}</span><input data-cfg="${k}" value="${esc(c[k] || "")}" autocomplete="off" spellcheck="false"></label>`).join("")}
+        <p class="muted small">From HITO's Entra app registrations and the drafting function in HITO's Azure (see SETUP-AI.md). Kept on this phone only. None of these is a password.</p>
+        ${TSVAI.FIELDS.map((k) => `<label class="field"><span>${labels[k]}</span><input data-cfg="${k}" value="${esc(c[k] || "")}" autocomplete="off" spellcheck="false"></label>`).join("")}
         <button class="btn primary" id="save">Save</button> <button class="link" id="forget">Remove from this phone</button></section>
       <p class="muted small center pad">Prototype: made-up learners only. Do not dictate real learner details.</p>`;
     bindBack();
     document.getElementById("save").onclick = () => {
       const o = {}; $app.querySelectorAll("[data-cfg]").forEach((x) => { o[x.dataset.cfg] = x.value; });
-      TSVAgent.setConfig(o); TSVAgent.init().then(viewSettings);
+      TSVAI.setConfig(o); TSVAI.init().then(viewSettings);
     };
-    document.getElementById("forget").onclick = () => { if (confirm("Remove the agent connection from this phone?")) { TSVAgent.clearConfig(); viewSettings(); } };
-    const si = document.getElementById("signin"); if (si) si.onclick = () => TSVAgent.signIn().catch((e) => alert("Sign-in could not start: " + e.message));
-    const so = document.getElementById("signout"); if (so) so.onclick = () => TSVAgent.signOut();
+    document.getElementById("forget").onclick = () => { if (confirm("Remove the AI drafting connection from this phone?")) { TSVAI.clearConfig(); viewSettings(); } };
+    const si = document.getElementById("signin"); if (si) si.onclick = () => TSVAI.signIn().catch((e) => alert("Sign-in could not start: " + e.message));
+    const so = document.getElementById("signout"); if (so) so.onclick = () => TSVAI.signOut();
   }
 
   function viewReview() {
@@ -514,7 +505,7 @@
     const count = (k, txt) => `<span class="count ${txt.length > LIMITS[k] ? "over" : ""}" id="n-${k}">${txt.length} / ${LIMITS[k]}</span>`;
     $app.innerHTML = `
       <header class="hdr"><button class="back" data-back="#record">&lsaquo; Transcript</button>
-        <h1>Check TSV write-up</h1><div class="hdr-sub">${esc(SAMPLE.learners[state.learnerId].name)} &middot; ${d.source === "agent" ? "drafted by the TSV Write-up agent" : "drafted from the transcript"}</div></header>
+        <h1>Check TSV write-up</h1><div class="hdr-sub">${esc(SAMPLE.learners[state.learnerId].name)} &middot; ${d.source === "agent" ? "AI draft from your notes" : "drafted from the transcript"}</div></header>
       ${agentNotice(d)}
       <section class="card"><h2>Visit details</h2><p class="muted small">Each is its own ITOMIC field.</p>
         ${d.visit.map((v, i) => `<label class="field"><span>${esc(v[0])}</span><input data-visit="${i}" value="${esc(v[1])}"></label>`).join("")}
@@ -553,7 +544,7 @@
     const rd = document.getElementById("redraft");
     if (rd) rd.onclick = () => redraftWithAgent(document.getElementById("answers").value.trim());
     const si = document.getElementById("agent-signin");
-    if (si) si.onclick = () => TSVAgent.signIn(pendingState()).catch((e) => alert("Sign-in could not start: " + e.message));
+    if (si) si.onclick = () => TSVAI.signIn(pendingState()).catch((e) => alert("Sign-in could not start: " + e.message));
     document.getElementById("confirm").onclick = () => {
       const over = d.sections.filter((x) => x.text.length > LIMITS[x.key]);
       if (!d.rating) { alert("Choose the quarterly progress rating first."); return; }
@@ -678,7 +669,7 @@
   $tabs.querySelectorAll("button").forEach((b) => b.onclick = () => go("#" + b.dataset.tab));
   window.addEventListener("hashchange", route);
   // Finish any Microsoft sign-in redirect first, and restore the visit the STA was drafting before it.
-  (window.TSVAgent ? TSVAgent.init() : Promise.resolve(null)).catch(() => null).then((p) => {
+  (window.TSVAI ? TSVAI.init() : Promise.resolve(null)).catch(() => null).then((p) => {
     if (p && p.transcript) { Object.assign(state, { mode: p.mode, eventId: p.eventId, learnerId: p.learnerId, transcript: p.transcript, seconds: p.seconds, draft: null }); if (location.hash !== p.hash) { location.hash = p.hash; return; } }
     route();
   });

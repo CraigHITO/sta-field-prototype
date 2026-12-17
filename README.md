@@ -24,9 +24,9 @@ Known limits: drafting is keyword rules standing in for the AI step, so live spe
 - My day shows a Join in Teams button on Outlook meetings that have a Teams meeting ID. In the prototype it shows a message; the live version would open the meeting's Teams join link from Outlook, which opens the Teams app.
 
 ## v4 AI drafting (18 December 2026)
-- TSV drafts come from HITO's Copilot Studio "TSV Write-up" agent once it is connected (see SETUP-AI.md). The STA signs in with their HITO Microsoft account. No secrets or HITO IDs are in this repository.
-- The agent's reply is split into visit details, the three ITOMIC fields, staff note, language note and the strengthen list (agent-parse.js, tests in test/parse.test.js: `node --test test/parse.test.js`).
-- The STA can answer the strengthen questions in the app and the agent redrafts.
-- Fallback: the keyword-rule draft, with a notice saying why, when the agent is not set up, the STA is signed out, offline, or the agent fails.
-- Vendored libraries in vendor/ (MSAL Browser 5.31.2, Copilot Studio client 1.10.2, MIT).
-- Not yet tested against the live agent: needs the app registration and agent details from HITO.
+- TSV drafts come from HITO's own drafting function in HITO's Azure once it is set up (see SETUP-AI.md). The format rules are in `api/src/prompt.js`; the model returns JSON, so the split into the three ITOMIC fields does not depend on parsing free text. No Copilot Studio agent is used (Craig, 18 December 2026).
+- The STA signs in with their HITO Microsoft account. No secrets or HITO IDs are in this repository.
+- The STA can answer the strengthen questions in the app and the AI redrafts.
+- Fallback: the keyword-rule draft, with a notice saying why, when AI drafting is not set up, the STA is signed out, offline, or the call fails.
+- Vendored library in vendor/ (MSAL Browser 5.31.2, MIT).
+- Not yet tested against a real model: needs HITO's Azure set up.

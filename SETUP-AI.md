@@ -1,33 +1,42 @@
-# Switching on AI drafting (TSV Write-up agent)
+# Switching on AI drafting
 
-The app sends the STA's notes to HITO's existing Copilot Studio "TSV Write-up" agent and splits its reply into the
-visit details and the three ITOMIC fields. The agent's instructions stay the single source of the write-up rules.
-If the agent is not set up, the STA is signed out, the phone is offline or the agent fails, the app falls back to the
+The app sends the STA's notes to a small drafting function in HITO's own Azure. The function applies the TSV format
+rules (`api/src/prompt.js`, adapted from HITO's TSV write-up instructions) with an AI model deployed in HITO's Azure
+tenant, and returns the visit details, the three ITOMIC fields, staff note, language note and strengthen list as JSON.
+Nothing is stored or logged by the function. No Copilot Studio agent is involved.
+
+If AI drafting is not set up, the STA is signed out, the phone is offline or the call fails, the app falls back to the
 offline keyword-rule draft and says so on screen.
 
-Method: Microsoft 365 Agents SDK Copilot Studio client, delegated sign-in (no secret, no server).
-Source: https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/integrate-copilot-studio-web-native-apps
+## 1. AI model (Azure AI Foundry / Azure OpenAI)
+1. Create (or reuse) an Azure OpenAI resource in an Australia East region, and deploy a chat model that supports
+   structured outputs (JSON schema). Model choice and cost per draft: TBC.
+2. Note the endpoint (https://<resource>.openai.azure.com) and the deployment name.
 
-## 1. Copilot Studio (agent owner)
-1. Open the TSV Write-up agent. Settings > Security > Authentication: "Authenticate with Microsoft" (or manual Entra ID).
-2. Make sure the agent is published and shared with the STAs who will test.
-3. Settings > Advanced > Metadata: copy the Environment ID and the Schema name.
+## 2. Drafting function (Azure Functions, Node 20+)
+1. Create a Function App (Flex Consumption or Consumption) and deploy the `api/` folder.
+2. App settings: `AOAI_ENDPOINT`, `AOAI_DEPLOYMENT`, optionally `AOAI_API_VERSION` (default 2024-10-21, check it supports JSON schema output for the chosen model).
+3. Turn on the system-assigned managed identity. On the Azure OpenAI resource, give that identity the role
+   "Cognitive Services OpenAI User". No API keys.
+4. Authentication (Easy Auth): add Microsoft as identity provider, single tenant, "Require authentication", return 401.
+   This creates the API app registration. In it, Expose an API > add scope `access_as_user`.
+5. CORS: allow `https://craighito.github.io`.
 
-## 2. Entra ID app registration (IT admin)
-1. App registrations > New registration. Name e.g. "STA Field app (prototype)". Single tenant.
+## 3. App registration for the phone app (Entra ID)
+1. New registration, single tenant, e.g. "STA Field app (prototype)".
 2. Authentication > Add a platform > Single-page application. Redirect URI:
    `https://craighito.github.io/sta-field-prototype/redirect.html`
-3. API permissions > Add > APIs my organization uses > Power Platform API > Delegated > CopilotStudio.Copilots.Invoke.
-   Grant admin consent. (If Power Platform API is not listed, see the tip in the SDK README to add it to the tenant.)
-4. Do not create a client secret. Copy the Directory (tenant) ID and Application (client) ID.
+3. API permissions > My APIs > the function's API > `access_as_user`. Grant admin consent. No client secret.
+4. In the function's Easy Auth settings, add this app's client ID to the allowed client applications.
 
-## 3. On the phone
-Sent records > AI drafting settings. Enter the four values, Save, then Sign in with Microsoft.
-Values are kept in that browser only and are never committed to this public repository.
+## 4. On the phone
+Sent records > AI drafting settings. Enter tenant ID, the phone app's client ID, the API scope
+(`api://<function-api-client-id>/access_as_user`) and the function address (`https://<app>.azurewebsites.net/api/draft-tsv`).
+Save, then Sign in with Microsoft. Values stay in that browser only and are never committed to this public repository.
 
-## Notes
-- Each visit starts a new agent conversation. "Send answers and redraft" continues that conversation, so the agent
-  reissues only the sections it changes.
-- The app adds programme, visit date and time and location to the STA's notes. It adds no learner identifiers.
-- Copilot Studio message (credit) cost per draft: TBC, check HITO's Copilot Studio capacity in the Power Platform admin centre.
-- Prototype: made-up learners only. Do not dictate real learner details.
+## What is sent
+Programme, visit date, time and location, the learner's unit list (number and title) and the STA's notes. The app adds
+no learner name, ID or email; anything the STA says aloud is in the notes. Prototype: made-up learners only.
+
+## Tests
+`cd api && npm test` (format rules plumbing, no Azure needed).
