@@ -20,3 +20,4 @@ Known limits: drafting is keyword rules standing in for the AI step, so live spe
 - Warm neutral theme with rounder corners. Dark theme follows the phone's light or dark setting.
 - Font: Nunito Sans, self-hosted in `fonts/` (SIL Open Font Licence, see `fonts/OFL.txt`) so it works offline.
 - App icon: the HITO arc only, black on white. This is a new lock-up and needs Marketing's OK before any wider release.
+- Flow is record, check the draft, Post to ITOMIC. No raw record data is shown to the STA. The post updates the scheduled visit and leaves it Scheduled: the STA checks it and marks it Completed in ITOMIC, which starts the flow to TEC (Craig, 18 December 2026: the final check is not automated).

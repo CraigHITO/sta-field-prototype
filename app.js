@@ -406,8 +406,8 @@
       ${d.strengthen.length ? `<section class="card"><h2>To strengthen this draft</h2><ol>${d.strengthen.map((x) => `<li>${esc(x)}</li>`).join("")}</ol></section>` : ""}
       <details class="card"><summary class="muted small">Filled automatically by ITOMIC</summary>
         ${d.auto.map((a) => `<div class="row"><span>${esc(a[0])}</span><b>${esc(a[1])}</b></div>`).join("")}</details>
-      <div class="actions"><button class="btn primary" id="confirm">Confirm and send to ITOMIC</button>
-        <p class="muted small center">Prototype: nothing is sent. You will see the record that would be loaded.</p></div>`;
+      <div class="actions"><button class="btn primary" id="confirm">Post to ITOMIC</button>
+        <p class="muted small center">Prototype: nothing is sent.</p></div>`;
     bindBack();
     $app.querySelectorAll("[data-visit]").forEach((x) => x.oninput = () => { d.visit[+x.dataset.visit][1] = x.value; });
     $app.querySelectorAll("[data-sec]").forEach((x) => x.oninput = () => {
@@ -436,8 +436,8 @@
         ${state.draft.fields.map((f, i) => `<label class="field"><span>${esc(f[0])}</span>
           ${f[2] ? `<textarea data-field="${i}" rows="${Math.min(8, Math.max(1, Math.ceil(String(f[1]).length / 34)))}">${esc(f[1])}</textarea>` : `<div class="fixed">${esc(f[1])}</div>`}</label>`).join("")}
         <p class="muted small">Lead field list is a placeholder until the ITOMIC lead form is confirmed.</p></section>
-      <div class="actions"><button class="btn primary" id="confirm">Confirm and send to ITOMIC</button>
-        <p class="muted small center">Prototype: nothing is sent. You will see the record that would be loaded.</p></div>`;
+      <div class="actions"><button class="btn primary" id="confirm">Post to ITOMIC</button>
+        <p class="muted small center">Prototype: nothing is sent.</p></div>`;
     bindBack();
     $app.querySelectorAll("[data-field]").forEach((t) => t.oninput = () => { state.draft.fields[+t.dataset.field][1] = t.value; });
     document.getElementById("confirm").onclick = confirmSend;
@@ -457,9 +457,9 @@
         oa_quarterlyprogress: d.rating,
         oas_postvisitoutcome2: d.sections[0].text,
         oas_previous3mthperiodreview: d.sections[1].text,
-        oas_planofthecoming3monthperiod2: d.sections[2].text,
-        statuscodename: "Completed"
+        oas_planofthecoming3monthperiod2: d.sections[2].text
       },
+      action: "Update the scheduled visit. Status stays Scheduled until the STA checks it and marks it Completed in ITOMIC, which starts the flow to TEC.",
       columnNamesTBC: "Location and next visit date columns",
       notes: d.staffNote || undefined,
       autopopulatedByITOMIC: d.auto.map((a) => a[0]),
@@ -480,10 +480,14 @@
     if (!r) return go("#day");
     const isLead = /^lead/.test(r.entity);
     setTab(isLead ? "lead" : "day");
+    const next = isLead
+      ? `<p>The lead is in the leads area in ITOMIC.</p>`
+      : `<p>Your write-up is on <b>${esc(r.learner)}</b>'s scheduled visit in ITOMIC. It is not complete yet.</p>
+         <h3>Next, in ITOMIC</h3>
+         <ol><li>Open the scheduled visit.</li><li>Check the write-up.</li><li>Mark it <b>Completed</b>. This starts the flow that reports to TEC and sends the learner and employer their copy.</li></ol>`;
     $app.innerHTML = `
-      <header class="hdr ok"><h1>Ready for ITOMIC</h1><div class="hdr-sub">Simulated. Nothing has been sent.</div></header>
-      <section class="card"><h2>Record that would be loaded</h2>
-        <pre>${esc(JSON.stringify(r, null, 2))}</pre></section>
+      <header class="hdr ok"><h1>Posted to ITOMIC</h1><div class="hdr-sub">Prototype: simulated, nothing has been sent.</div></header>
+      <section class="card"><h2>What happens next</h2>${next}</section>
       <div class="actions"><button class="btn primary" id="home">${isLead ? "New lead" : "Back to My day"}</button></div>`;
     document.getElementById("home").onclick = () => { resetCapture(); go(isLead ? "#lead" : "#day"); };
   }
@@ -494,14 +498,23 @@
     const all = loadRecords();
     $app.innerHTML = `
       <header class="hdr"><div class="hdr-sub">Sent records</div><h1>On this phone</h1>
-        <div class="hdr-sub">Simulated sends, kept on this phone only</div></header>
+        <div class="hdr-sub">Posted to ITOMIC (simulated), kept on this phone only</div></header>
       <section class="list">${all.length ? all.map((r, i) => `<details class="card rec"><summary>
           <b>${/^lead/.test(r.entity) ? esc(r.fields["Lead type"]) + ": " + esc(r.fields["Business name"] || "(no name)") : "TSV: " + esc(r.learner || (r.fields && r.fields.Learner))}</b>
           <span class="muted small">${new Date(r.createdOn).toLocaleString("en-NZ")}${r.notes ? " &middot; staff note" : ""}</span></summary>
-          <pre>${esc(JSON.stringify(r, null, 2))}</pre></details>`).join("") : `<p class="muted center pad">No records yet.</p>`}</section>
+          ${recordBody(r)}</details>`).join("") : `<p class="muted center pad">No records yet.</p>`}</section>
       ${all.length ? `<div class="actions"><button class="btn" id="clear">Clear demo records</button></div>` : ""}`;
     const c = document.getElementById("clear");
     if (c) c.onclick = () => { if (confirm("Clear all demo records on this phone?")) { saveRecords([]); viewRecords(); } };
+  }
+
+  function recordBody(r) {
+    if (/^lead/.test(r.entity)) return Object.entries(r.fields).map(([k, v]) => `<div class="row"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("");
+    const f = r.fields, labels = [["Quarterly progress", f.oa_quarterlyprogress], ["Post visit outcome", f.oas_postvisitoutcome2], ["Review of previous three months", f.oas_previous3mthperiodreview], ["Plan for the coming three month period", f.oas_planofthecoming3monthperiod2]];
+    return Object.entries(r.visitDetails || {}).map(([k, v]) => `<div class="row"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")
+      + labels.map(([k, v]) => `<h3>${k}</h3><p class="small" style="white-space:pre-wrap">${esc(v)}</p>`).join("")
+      + (r.notes ? `<h3>Staff note (ITOMIC Notes)</h3><p class="small" style="white-space:pre-wrap">${esc(r.notes)}</p>` : "")
+      + `<p class="muted small">Waiting for you to check and mark Completed in ITOMIC.</p>`;
   }
 
   // ---------- routing ----------
