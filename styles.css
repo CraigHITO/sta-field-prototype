@@ -9,14 +9,14 @@
   --accent:#b39a5c;--quiet:#d8d2c4;--soft:#efe6cf;--softink:#5a4a1e;
   --btn:#3f3f41;--btnink:#fff;--navbg:#fffdf8;--navon:#3f3f41;
   --banner:#efe6cf;--bannerink:#5a4a1e;--pre:#3f3f41;--preink:#fff;
-  --shadow:0 2px 10px #5a4a1e14;--r:18px;--rs:12px}
+  --shadow:0 2px 10px #5a4a1e14;--rec:#d93025;--r:18px;--rs:12px}
 @media (prefers-color-scheme:dark){:root{
   --bg:#121211;--card:#21201e;--ink:#f2efe8;--muted:#aaa59a;--line:#3a3834;--field:#1a1918;
   --hdr:#2c2a26;--hdrink:#f2efe8;--ok:#3d3420;
   --accent:#c0af7f;--quiet:#4a4844;--soft:#3d3420;--softink:#e9dcb4;
   --btn:#c0af7f;--btnink:#141311;--navbg:#1a1918;--navon:#c0af7f;
   --banner:#2a2722;--bannerink:#e9dcb4;--pre:#0b0b0a;--preink:#f2efe8;
-  --shadow:none}}
+  --shadow:none;--rec:#e5534b}}
 
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Nunito Sans",Roboto,"Segoe UI",Arial,sans-serif;-webkit-tap-highlight-color:transparent}
@@ -60,10 +60,10 @@ main{padding-bottom:90px;max-width:640px;margin:0 auto}
 .seg button.on{background:var(--btn);color:var(--btnink)}
 .recbox{text-align:center;padding:20px 12px 4px}
 .timer{font-size:42px;font-weight:300;font-variant-numeric:tabular-nums}
-.mic{width:88px;height:88px;border-radius:50%;border:0;background:var(--btn);margin:12px auto;display:flex;align-items:center;justify-content:center;cursor:pointer}
-.mic span{width:30px;height:30px;border-radius:50%;background:var(--btnink)}
-.mic.on{background:var(--accent);animation:pulse 1.4s infinite}.mic.on span{border-radius:6px;width:26px;height:26px;background:#fff}
-@keyframes pulse{0%{box-shadow:0 0 0 0 #b39a5c66}70%{box-shadow:0 0 0 18px #b39a5c00}100%{box-shadow:0 0 0 0 #b39a5c00}}
+.mic{width:88px;height:88px;border-radius:50%;border:0;background:var(--rec);margin:12px auto;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.mic span{width:30px;height:30px;border-radius:50%;background:#fff}
+.mic.on{background:var(--rec);animation:pulse 1.4s infinite}.mic.on span{border-radius:6px;width:26px;height:26px;background:#fff}
+@keyframes pulse{0%{box-shadow:0 0 0 0 #d9302566}70%{box-shadow:0 0 0 18px #d9302500}100%{box-shadow:0 0 0 0 #d9302500}}
 textarea,input[data-visit]{width:100%;font:inherit;font-size:16px;color:var(--ink);border:1.5px solid var(--line);border-radius:var(--rs);padding:11px 12px;background:var(--field)}
 textarea{resize:vertical}
 textarea:focus,input[data-visit]:focus{border-color:var(--accent);outline:none}
