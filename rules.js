@@ -102,8 +102,8 @@
   // Next visit date from speech, resolved against the visit date.
   function nextVisit(text, visitDate) {
     const s = text.toLowerCase();
-    const time = (str) => { const m = str.match(/\bat (\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|o'?clock)?\b/); if (!m) return ""; let h = +m[1]; const mi = m[2] || "00"; let p = m[3] && /pm|am/.test(m[3]) ? m[3] : (h >= 7 && h <= 11 ? "am" : "pm"); if (h > 12) { p = "pm"; h -= 12; } return h + "." + mi + p; };
-    const fmt = (d, str) => longDate(d) + " - " + (time(str) || "time [TO CONFIRM]");
+    // The ITOMIC next visit field is date only (Craig, 18 Dec 2026): any spoken time is ignored.
+    const fmt = (d) => longDate(d);
     const m1 = s.match(/\b(?:next visit|see (?:him|her|them|you)|back|come back|next time)[^.]*?\bin (?:about |around )?(\w+) (weeks?|fortnight)/) || s.match(/\bin (?:about |around )?(\w+) (weeks?)'? time\b/);
     if (m1) { const n = m1[2] === "fortnight" ? 2 : (NUMW[m1[1]] || parseInt(m1[1], 10)); if (n) { const d = new Date(visitDate); d.setDate(d.getDate() + n * 7); return fmt(d, s.slice(m1.index)); } }
     if (/\b(next visit|see (?:him|her|them)|back)\b[^.]*\bin a fortnight\b/.test(s)) { const d = new Date(visitDate); d.setDate(d.getDate() + 14); return fmt(d, s); }

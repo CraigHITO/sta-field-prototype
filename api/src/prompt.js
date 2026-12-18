@@ -19,7 +19,7 @@ FIELDS (exactly three, short bullet lines, informal and concise like an experien
 Each line starts "- " for bullets. No headings other than those named. Never repeat visit details inside the fields.
 Limits: outcome 3900, review 3850, plan 3700 characters. If over, trim background first; never cut units, statuses, workshop details or dates.
 
-VISIT DETAILS: location, when ("Weekday D Month YYYY - H.MMam/pm", from visitDate and visitTime), next (next visit date in the same format if the STA gave one, resolved against the visit date; otherwise "[TO CONFIRM]"). Resolve relative days against the visit date, never leave "Monday" or "next week". A day and month with no year is the visit's year.
+VISIT DETAILS: location, when ("Weekday D Month YYYY - H.MMam/pm", from visitDate and visitTime), next (next visit date only, no time, "Weekday D Month YYYY", if the STA gave one, resolved against the visit date; otherwise "[TO CONFIRM]"). Resolve relative days against the visit date, never leave "Monday" or "next week". A day and month with no year is the visit's year.
 
 LANGUAGE MODERATION
 - Reword, never delete: keep the observation, remove the judgement. No words describing character, intelligence, attitude or worth (lazy, useless, hopeless, difficult). Give what was seen and what was agreed.

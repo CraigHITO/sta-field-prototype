@@ -20,7 +20,7 @@ test("sample transcripts: every unit status, section and staff note lands in the
   assert.match(sec(a, "outcome"), /99022 - Advanced cutting \(sample\) - IN PROGRESS/);
   assert.match(sec(a, "plan"), /TRAINING PLAN\n- Finish advanced cutting and start the consultation unit/);
   assert.match(sec(a, "review"), /TRAINING\n- Jamie went to the HITO colour workshop/);
-  assert.strictEqual(a.visit[2][1], "Thursday 28 January 2027 - time [TO CONFIRM]");
+  assert.strictEqual(a.visit[2][1], "Thursday 28 January 2027");
   assert.strictEqual(a.language.length, 1);
 
   const b = draft("L2", S.sampleTranscripts.L2);
@@ -41,7 +41,7 @@ test("run-on speech with no full stops is split into the right sections", () => 
   assert.match(sec(d, "review"), /IN SALON\n- She's doing about six colours a week/);
   assert.match(sec(d, "review"), /TRAINING\n- She went to the HITO colour workshop/);
   assert.match(sec(d, "plan"), /- Finish advanced cutting and start the consultation unit/);
-  assert.strictEqual(d.visit[2][1], "Thursday 14 January 2027 - 2.00pm");
+  assert.strictEqual(d.visit[2][1], "Thursday 14 January 2027");
   assert.match(d.language[0].to, /still building the habit of cleaning down/);
   for (const s of d.sections) assert.doesNotMatch(s.text, /lazy|\bum\b/i);
 });
@@ -69,10 +69,10 @@ test("judgements with no safe rewording are kept out and listed; nothing is sile
 
 test("next visit phrasings resolve against the visit date", () => {
   const nv = (t) => R.nextVisit(R.normalise(t), VISIT);
-  assert.strictEqual(nv("next visit in six weeks"), "Thursday 28 January 2027 - time [TO CONFIRM]");
-  assert.strictEqual(nv("see her again in a fortnight"), "Thursday 31 December 2026 - time [TO CONFIRM]");
-  assert.strictEqual(nv("next visit Thursday"), "Thursday 24 December 2026 - time [TO CONFIRM]");
-  assert.strictEqual(nv("next visit 3 February at 10.30am"), "Wednesday 3 February 2027 - 10.30am");
+  assert.strictEqual(nv("next visit in six weeks"), "Thursday 28 January 2027");
+  assert.strictEqual(nv("see her again in a fortnight"), "Thursday 31 December 2026");
+  assert.strictEqual(nv("next visit Thursday"), "Thursday 24 December 2026");
+  assert.strictEqual(nv("next visit 3 February at 10.30am"), "Wednesday 3 February 2027");
   assert.strictEqual(nv("all good"), "");
 });
 

@@ -29,6 +29,8 @@ function checkOutput(d) {
   if (!d.plan.includes(PA_PARA)) d.plan = (d.plan.replace(/\s+$/, "") + "\n\n" + PA_PARA).trim();
   // House style: no em or en dashes in prose.
   for (const k of ["outcome", "review", "plan", "staffNote"]) d[k] = (d[k] || "").replace(/\s*[\u2014\u2013]\s*/g, " - ");
+  // The ITOMIC next visit field is date only.
+  if (d.visit && d.visit.next) d.visit.next = d.visit.next.replace(/\s*-\s*(\d{1,2}[.:]\d{2}\s*[ap]m|time.*)$/i, "");
   d.over = Object.keys(LIMITS).filter((k) => d[k].length > LIMITS[k]);
   return d;
 }
