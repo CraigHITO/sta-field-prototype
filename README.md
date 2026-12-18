@@ -22,3 +22,14 @@ Known limits: drafting is keyword rules standing in for the AI step, so live spe
 - App icon: the HITO arc only, black on white. This is a new lock-up and needs Marketing's OK before any wider release.
 - Flow is record, check the draft, Post to ITOMIC. No raw record data is shown to the STA. The post updates the scheduled visit and leaves it Scheduled: the STA checks it and marks it Completed in ITOMIC, which starts the flow to TEC (Craig, 18 December 2026: the final check is not automated).
 - My day shows a Join in Teams button on Outlook meetings that have a Teams meeting ID. In the prototype it shows a message; the live version would open the meeting's Teams join link from Outlook, which opens the Teams app.
+
+## v4 phone-only drafting for user testing (18 December 2026)
+Decision (Craig, 18 December 2026): test with STAs using phone-only drafting (no AI) to understand the need; plan AI drafting in HITO's Azure if STAs engage with it.
+- Drafting rules moved to `rules.js` and tested (`node --test test/rules.test.js`, made-up transcripts including run-on speech with no full stops).
+- Copes with loose speech: filler words removed, spoken unit numbers joined ("nine nine zero two one", "99 021"), run-on speech split at cue words, two units in one breath split apart, "Pat said ..." starts a new point.
+- Spoken cue words steer the draft and stick until the next cue: "In salon", "Training", "Plan", "Next visit", "Staff note". A tip on the record screen tells the STA this.
+- Next visit understood as "in six weeks", "in a fortnight", "Thursday", "14th of January at 2".
+- Judgement words with no safe rewording are kept out of the fields and listed to check. Anything the rules cannot place is shown under "Not placed", never dropped.
+
+## Parked: AI drafting in HITO's Azure
+Built and kept in the repo, switched off and hidden (open the app with `?ai=1` to see its settings). Format rules in `api/src/prompt.js`, Azure Function in `api/`, app side in `ai.js`, setup in SETUP-AI.md. Not tested against a real model.

@@ -138,7 +138,7 @@
   // ---------- Record ----------
   let rec = null, timer = null, finalText = "";
 
-  function resetCapture() { state.transcript = ""; state.seconds = 0; state.flags = []; state.draft = null; state.typed = false; finalText = ""; }
+  function resetCapture() { state.transcript = ""; state.seconds = 0; state.flags = []; state.draft = null; state.typed = false; state.agentBusy = false; finalText = ""; }
 
   function speechSupported() { return "webkitSpeechRecognition" in window || "SpeechRecognition" in window; }
 
@@ -160,6 +160,7 @@
       <section class="card"><h2>Transcript</h2>
         <textarea id="tx" rows="9" placeholder="${state.typed ? "Type your notes here" : "Words appear here as you speak. You can correct them."}">${esc(state.transcript)}</textarea>
         <button class="link" id="sample">Use sample ${isLead ? "lead" : "TSV"} transcript</button>
+        ${isLead ? "" : `<p class="small"><b>Tip:</b> say <b>"In salon"</b>, <b>"Training"</b>, <b>"Plan"</b> or <b>"Next visit"</b> before each part, and <b>"Staff note"</b> for anything not for the learner or employer. Say unit numbers as numbers.</p>`}
         <p class="muted small">Prototype: speech-to-text uses the phone browser's built-in service. Role-play only, never a real visit.</p></section>
       <div class="actions"><button class="btn primary" id="next">Draft ${isLead ? "lead" : "TSV"} notes</button></div>`;
     bindBack(stopRec);
@@ -232,130 +233,21 @@
     return out;
   }
 
-  // TSV write-up follows the live "TSV write up" Copilot Studio agent (Craig, 18 Dec 2026):
-  // visit details (3 own fields) + exactly three ITOMIC memo fields, 4,000 characters max each.
-  const LIMITS = { outcome: 3900, review: 3850, plan: 3700 };
-  const PA_PARA = "If you are booked into a Practical Assessment, you will receive a confirmation email with your venue, start time, equipment list, practical assessment guidelines and consultation forms.";
-  // Rule 3: sensitive employment matters stay out of the TSV and go to a staff note.
-  const SENSITIVE = /\b(cut (my|his|her|their|the) hours|hours (were |got )?cut|reduced hours|second job|pay|paid|wages?|disciplin\w*|warning|dismiss\w*|redundan\w*|grievance|bull(y|ied|ying)|harass\w*|injur\w*|unsafe|incident|stress(ed)?|anxious|not coping|isn't always someone to supervise|no supervisor|unsupervised)\b/i;
-  // Rule 1 and 2: reword characterisations, keep the observation, flag every change.
-  const REWORD = [
-    [/\b(is|was) a bit lazy with\b/i, "$1 still building the habit of"],
-    [/\b(is|was) lazy\b/i, "$1 less consistent"],
-    [/\bdoesn't care about\b/i, "needs support to prioritise"],
-    [/\b(useless|hopeless) at\b/i, "still developing"],
-    [/\ba waste of time\b/i, "not yet effective"]
-  ];
-  const STATUS = [
-    [/\b(completed|signed off|finished|passed)\b/i, "COMPLETED"],
-    [/\bin for grading|handed in|submitted\b/i, "IN FOR GRADING"],
-    [/\battestation form (is )?done\b/i, "ATTESTATION FORM DONE"],
-    [/\b(needs to|still to|still needs|to do|next)\b/i, "NEEDS TO DO"],
-    [/\b(is|are|was|been) done\b/i, "HAS DONE"],
-    [/\b(started|practising|practicing|in progress|working on)\b/i, "IN PROGRESS"]
-  ];
-  const PARTS = /\b(theory|practical|portfolio|COE|case study|verification|assessment)\b/gi;
-  const numWords = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, ten: 10, twelve: 12 };
+  // TSV layout: visit details (3 own fields) + exactly three ITOMIC memo fields, 4,000 characters max each.
+  const LIMITS = TSVRules.LIMITS;
 
   function longDate(d) { return d.toLocaleDateString("en-NZ", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).replace(/,/g, ""); }
   function ampm(hhmm) { if (!hhmm) return ""; let [h, m] = hhmm.split(":").map(Number); const p = h >= 12 ? "pm" : "am"; h = h % 12 || 12; return h + "." + String(m).padStart(2, "0") + p; }
-  function statusOf(s) { for (const [re, tag] of STATUS) if (re.test(s)) return tag; return ""; }
   function bullets(list) { return list.map((x) => "- " + x).join("\n"); }
 
+  // Phone-only drafting rules live in rules.js (tested in test/rules.test.js).
   function draftTSV(t) {
-    const ss = sentences(t);
-    const L = SAMPLE.learners[state.learnerId];
-    const ev = SAMPLE.events.find((e) => e.id === state.eventId);
-    const strengthen = [], language = [], staff = [];
-    const used = new Set();
-
-    // Rule 3 first: anything sensitive is taken out of the TSV.
-    ss.forEach((s, i) => { if (SENSITIVE.test(s)) { staff.push(s); used.add(i); } });
-
-    // Rule 1, 2, 4: reword and log.
-    const clean = ss.map((s, i) => {
-      if (used.has(i)) return s;
-      let out = s;
-      REWORD.forEach(([re, rp]) => { out = out.replace(re, rp); });
-      if (out !== s) language.push({ from: s, to: out });
-      return out;
+    return TSVRules.draftTSV(t, {
+      learner: SAMPLE.learners[state.learnerId],
+      event: SAMPLE.events.find((e) => e.id === state.eventId),
+      staName: SAMPLE.sta.name,
+      visitDate: new Date()
     });
-
-    const isPlan = (s) => /\b(plan|agreed|next (three|3) months|focus|will|book|next visit|before graduation)\b/i.test(s);
-    // 1. POST VISIT OUTCOME: unit checklist.
-    const lines = [];
-    if (L.programmeKey === "CHD" && L.phase) lines.push(L.phase);
-    const mentioned = [];
-    L.units.forEach((u) => {
-      const hits = clean.filter((s, i) => !used.has(i) && !isPlan(s) && (s.includes(u.num) || u.key.test(s)));
-      if (!hits.length) return;
-      mentioned.push(u.num);
-      clean.forEach((s, i) => { if (hits.includes(s)) used.add(i); });
-      const text = hits.join(" ");
-      const parts = [];
-      text.split(/,| and |\. /).forEach((chunk) => {
-        const m = chunk.match(PARTS); const st = statusOf(chunk);
-        if (m && st && !parts.some((p) => p.startsWith(m[0].toLowerCase()))) parts.push(m[0].toLowerCase() + " - " + st);
-      });
-      const st = parts.length ? "" : statusOf(text);
-      lines.push(u.num + " - " + u.title + (st ? " - " + st : ""));
-      parts.forEach((p) => lines.push("   - " + p.charAt(0).toUpperCase() + p.slice(1)));
-    });
-    const known = new Set(L.units.map((u) => u.num));
-    Array.from(new Set(t.match(/\b\d{5}\b/g) || [])).filter((n) => !known.has(n)).forEach((n) => {
-      lines.push(n + " - NOT FOUND in the current unit lists - check the number for a typo");
-      strengthen.push("Unit " + n + " is not in the unit lists. Check the number.");
-    });
-    const completed = lines.some((l) => /COMPLETED/.test(l));
-    if (!completed) { lines.push("Unit standards completed since previous visit: [TO CONFIRM]"); strengthen.push("Unit standards completed since the previous visit"); }
-    const outstanding = L.units.filter((u) => !mentioned.includes(u.num));
-    if (outstanding.length) {
-      lines.push("", "Drawn from the programme guide - confirm with the learner.");
-      outstanding.forEach((u) => lines.push(u.num + " - " + u.title + " - NEEDS TO DO"));
-    }
-
-    // 2. REVIEW and 3. PLAN.
-    const free = clean.map((s, i) => (used.has(i) ? null : s)).filter(Boolean)
-      .filter((s) => !/copy of this report|thanks for having me|^kia ora|^visit with/i.test(s));
-    const isTraining = (s) => /\b(training|workshop|session|education|course|mannequin|model)\b/i.test(s);
-    const isSalon = (s) => /\b(floor|clients?|walk-ins?|booked|services?|blow dr\w*|doing about|owner|manager|employer|trainer|said)\b/i.test(s);
-    const plan = free.filter(isPlan).filter((s) => !/^next visit/i.test(s));
-    const training = free.filter((s) => !isPlan(s) && isTraining(s));
-    const salon = free.filter((s) => !isPlan(s) && !isTraining(s) && isSalon(s));
-    const trim = (s) => s.replace(/\.$/, "");
-    const review = [];
-    if (salon.length) review.push("IN SALON", bullets(salon.map(trim))); else strengthen.push("What the learner is doing on the floor (IN SALON)");
-    if (training.length) review.push((review.length ? "\n" : "") + "TRAINING", bullets(training.map(trim))); else strengthen.push("Training or workshops done since the last visit");
-    const planOut = [];
-    if (plan.length) planOut.push("TRAINING PLAN", bullets(plan.map(trim))); else strengthen.push("Training focus for the next three months");
-    if (!/workshop/i.test(plan.join(" "))) strengthen.push("Upcoming HITO workshops (name, date, venue)");
-    planOut.push("", PA_PARA);
-
-    // Visit details: own ITOMIC fields, not repeated in the sections.
-    const visitDate = new Date();
-    const wk = (t.match(/next visit in (\w+) weeks?/i) || [])[1];
-    const weeks = wk ? (numWords[wk.toLowerCase()] || parseInt(wk, 10)) : 0;
-    let next = "[TO CONFIRM]";
-    if (weeks) { const d = new Date(visitDate); d.setDate(d.getDate() + weeks * 7); next = longDate(d) + " - time [TO CONFIRM]"; }
-    else strengthen.unshift("Next visit date");
-    if (staff.length) strengthen.push("Check the staff note: it is kept out of the TSV");
-
-    return {
-      visit: [
-        ["Location", ev ? ev.location : "[TO CONFIRM]"],
-        ["Visit date and time", longDate(visitDate) + " - " + (ev ? ampm(ev.start) : "[TO CONFIRM]")],
-        ["Next visit date", next]
-      ],
-      auto: [["Learner name", L.name], ["Training programme", L.programme], ["STA", SAMPLE.sta.name], ["Trainer/Employer", L.employerContact], ["Finals cohort", "[AUTOPOPULATED]"]],
-      sections: [
-        { key: "outcome", title: "POST VISIT OUTCOME", text: lines.join("\n") },
-        { key: "review", title: "REVIEW OF PREVIOUS THREE MONTHS", text: review.join("\n") },
-        { key: "plan", title: "PLAN FOR THE COMING THREE MONTH PERIOD", text: planOut.join("\n") }
-      ],
-      staffNote: staff.join(" "),
-      language,
-      strengthen: strengthen.slice(0, 6)
-    };
   }
 
   function draftLead(t) {
@@ -383,17 +275,134 @@
   }
 
   // ---------- Review ----------
+  // ---------- AI drafting: HITO's drafting function in HITO's Azure ----------
+  // The format rules live in api/src/prompt.js. The keyword rules above are only the fallback when AI drafting is not
+  // set up, the STA is not signed in, the phone is offline, or the call fails.
+  const AI_PROGRAMME = { CHD: "Commercial Hairdressing", BAR: "Barbering", BEA: "Beauty", PST: "Professional Stylist (Hairdressing)" };
+
+  // Parked (Craig, 18 Dec 2026): user testing runs on the phone-only keyword rules. AI drafting stays in the code but is
+  // hidden unless the app is opened with ?ai=1 or has already been set up on this phone.
+  function aiVisible() { return /[?&]ai=1\b/.test(location.search) || !!(window.TSVAI && TSVAI.configured()); }
+
+  function useAgent() { return !!(window.TSVAI && TSVAI.configured() && TSVAI.userName() && navigator.onLine); }
+
+  function pendingState() { return { mode: state.mode, eventId: state.eventId, learnerId: state.learnerId, transcript: state.transcript, seconds: state.seconds, hash: "#review" }; }
+
+  // What is sent: programme, visit date, time and location, the learner's unit list (number and title, from ITOMIC)
+  // and the STA's notes. The app adds no learner identifiers (name, ID, email). Anything said aloud is in the notes.
+  function aiPayload() {
+    const L = SAMPLE.learners[state.learnerId];
+    const ev = SAMPLE.events.find((e) => e.id === state.eventId);
+    const p = {
+      programme: AI_PROGRAMME[L.programmeKey] || L.programme,
+      visitDate: longDate(new Date()), visitTime: ev ? ampm(ev.start) : "", location: ev && ev.location ? ev.location : "",
+      units: L.units.map((u) => ({ num: u.num, title: u.title })),
+      transcript: state.transcript
+    };
+    if (L.programmeKey === "CHD" && L.phase) p.phaseLine = L.phase;
+    return p;
+  }
+
+  function applyAI(d, r) {
+    d.source = "agent";
+    d.sections = d.sections.map((s) => Object.assign({}, s, { text: r[s.key] != null ? r[s.key] : s.text }));
+    if (r.visit) { if (r.visit.location) d.visit[0][1] = r.visit.location; if (r.visit.when) d.visit[1][1] = r.visit.when; if (r.visit.next) d.visit[2][1] = r.visit.next; }
+    d.staffNote = r.staffNote || "";
+    d.language = r.language || [];
+    d.strengthen = (r.strengthen || []).slice(0, 6);
+    delete d.notice;
+    return d;
+  }
+
+  function agentNotice(d) {
+    if (!d.notice) return "";
+    return `<section class="card note"><p class="small">${esc(d.notice)}</p>
+      ${d.needSignIn ? `<button class="btn" id="agent-signin">Sign in with Microsoft</button>` : ""}</section>`;
+  }
+
+  function busyView(title, sub) {
+    $app.innerHTML = `
+      <header class="hdr"><h1>${esc(title)}</h1><div class="hdr-sub">${esc(sub)}</div></header>
+      <section class="card center pad"><div class="spinner" aria-hidden="true"></div>
+        <p>Splitting your notes into the three ITOMIC fields.</p><p class="muted small">This usually takes under a minute.</p></section>`;
+  }
+
+  function fallback(reason, extra) {
+    state.draft = Object.assign(draftTSV(state.transcript), { source: "rules", notice: reason + " This is the offline draft from keyword rules: check it closely." }, extra || {});
+  }
+
+  function draftWithAgent() {
+    if (state.agentBusy) return;
+    state.agentBusy = true;
+    const startedFor = state.transcript;
+    busyView("Drafting TSV write-up", SAMPLE.learners[state.learnerId].name);
+    TSVAI.draft(aiPayload()).then((r) => {
+      state.draft = applyAI(draftTSV(startedFor), r);
+    }).catch((e) => {
+      if (e.code === "signin") fallback("Sign in again to use AI drafting.", { needSignIn: true });
+      else fallback("AI drafting is not available right now (" + e.message + ").");
+    }).then(() => {
+      state.agentBusy = false;
+      if (location.hash === "#review" && state.transcript === startedFor) viewReview();
+    });
+  }
+
+  function redraftWithAgent(answers) {
+    if (!answers) { alert("Type an answer first."); return; }
+    const d = state.draft;
+    const btn = document.getElementById("redraft"); btn.disabled = true; btn.textContent = "Redrafting...";
+    const prev = { visit: { location: d.visit[0][1], when: d.visit[1][1], next: d.visit[2][1] }, staffNote: d.staffNote, strengthen: d.strengthen };
+    d.sections.forEach((s) => { prev[s.key] = s.text; });
+    TSVAI.draft(Object.assign(aiPayload(), { previousDraft: prev, answers })).then((r) => {
+      const lang = d.language;
+      applyAI(d, r);
+      d.language = lang.concat(d.language.filter((x) => !lang.some((y) => y.from === x.from)));
+      viewReview();
+    }).catch((e) => {
+      alert("Redraft failed: " + e.message);
+      const b = document.getElementById("redraft"); if (b) { b.disabled = false; b.textContent = "Send answers and redraft"; }
+    });
+  }
+
+  // ---------- Settings: connect AI drafting ----------
+  function viewSettings() {
+    setTab("records");
+    const c = TSVAI.getConfig(), who = TSVAI.userName();
+    const labels = { tenantId: "Directory (tenant) ID", clientId: "App (client) ID", apiScope: "Drafting API scope (api://.../access_as_user)", apiUrl: "Drafting function address (https://.../api/draft-tsv)" };
+    $app.innerHTML = `
+      <header class="hdr"><button class="back" data-back="#records">&lsaquo; Back</button><h1>AI drafting</h1>
+        <div class="hdr-sub">Split notes into the ITOMIC layout</div></header>
+      <section class="card"><h2>Status</h2>
+        <p>${!TSVAI.configured() ? "Not set up. Drafts use the offline keyword rules." : who ? "Signed in as <b>" + esc(who) + "</b>. Drafts use AI in HITO's Azure." : "Set up, not signed in. Drafts use the offline keyword rules until you sign in."}</p>
+        ${TSVAI.configured() ? (who ? `<button class="btn" id="signout">Sign out</button>` : `<button class="btn primary" id="signin">Sign in with Microsoft</button>`) : ""}</section>
+      <section class="card"><h2>Connection</h2>
+        <p class="muted small">From HITO's Entra app registrations and the drafting function in HITO's Azure (see SETUP-AI.md). Kept on this phone only. None of these is a password.</p>
+        ${TSVAI.FIELDS.map((k) => `<label class="field"><span>${labels[k]}</span><input data-cfg="${k}" value="${esc(c[k] || "")}" autocomplete="off" spellcheck="false"></label>`).join("")}
+        <button class="btn primary" id="save">Save</button> <button class="link" id="forget">Remove from this phone</button></section>
+      <p class="muted small center pad">Prototype: made-up learners only. Do not dictate real learner details.</p>`;
+    bindBack();
+    document.getElementById("save").onclick = () => {
+      const o = {}; $app.querySelectorAll("[data-cfg]").forEach((x) => { o[x.dataset.cfg] = x.value; });
+      TSVAI.setConfig(o); TSVAI.init().then(viewSettings);
+    };
+    document.getElementById("forget").onclick = () => { if (confirm("Remove the AI drafting connection from this phone?")) { TSVAI.clearConfig(); viewSettings(); } };
+    const si = document.getElementById("signin"); if (si) si.onclick = () => TSVAI.signIn().catch((e) => alert("Sign-in could not start: " + e.message));
+    const so = document.getElementById("signout"); if (so) so.onclick = () => TSVAI.signOut();
+  }
+
   function viewReview() {
     const isLead = state.mode === "LEAD";
     if (!state.transcript) return go(isLead ? "#lead" : "#day");
     setTab(isLead ? "lead" : "day");
+    if (!state.draft && !isLead && useAgent()) return draftWithAgent();
     if (!state.draft) state.draft = isLead ? draftLead(state.transcript) : draftTSV(state.transcript);
     if (isLead) return viewReviewLead();
     const d = state.draft;
     const count = (k, txt) => `<span class="count ${txt.length > LIMITS[k] ? "over" : ""}" id="n-${k}">${txt.length} / ${LIMITS[k]}</span>`;
     $app.innerHTML = `
       <header class="hdr"><button class="back" data-back="#record">&lsaquo; Transcript</button>
-        <h1>Check TSV write-up</h1><div class="hdr-sub">${esc(SAMPLE.learners[state.learnerId].name)} &middot; drafted from the transcript</div></header>
+        <h1>Check TSV write-up</h1><div class="hdr-sub">${esc(SAMPLE.learners[state.learnerId].name)} &middot; ${d.source === "agent" ? "AI draft from your notes" : "drafted from the transcript"}</div></header>
+      ${agentNotice(d)}
       <section class="card"><h2>Visit details</h2><p class="muted small">Each is its own ITOMIC field.</p>
         ${d.visit.map((v, i) => `<label class="field"><span>${esc(v[0])}</span><input data-visit="${i}" value="${esc(v[1])}"></label>`).join("")}
       </section>
@@ -409,7 +418,11 @@
         <textarea data-staff rows="4">${esc(d.staffNote)}</textarea></section>` : ""}
       ${d.language.length ? `<section class="card"><h2>Language note</h2><p class="muted small">Reworded. Check it still says what you meant.</p>
         <ul>${d.language.map((l) => `<li><s>${esc(l.from)}</s><br>${esc(l.to)}</li>`).join("")}</ul></section>` : ""}
-      ${d.strengthen.length ? `<section class="card"><h2>To strengthen this draft</h2><ol>${d.strengthen.map((x) => `<li>${esc(x)}</li>`).join("")}</ol></section>` : ""}
+      ${d.unplaced && d.unplaced.length ? `<section class="card note"><h2>Not placed</h2><p class="muted small">Not sure where these go. Copy into a field above, or leave out.</p>
+        <ul>${d.unplaced.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></section>` : ""}
+      ${d.strengthen.length ? `<section class="card"><h2>To strengthen this draft</h2><ol>${d.strengthen.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
+        ${d.source === "agent" ? `<label class="field"><span>Your answers</span><textarea id="answers" rows="4" placeholder="Answer any of these, by number or in your own words"></textarea></label>
+        <button class="btn" id="redraft">Send answers and redraft</button>` : ""}</section>` : ""}
       <details class="card"><summary class="muted small">Filled automatically by ITOMIC</summary>
         ${d.auto.map((a) => `<div class="row"><span>${esc(a[0])}</span><b>${esc(a[1])}</b></div>`).join("")}</details>
       <div class="actions"><button class="btn primary" id="confirm">Post to ITOMIC</button>
@@ -426,6 +439,10 @@
       const txt = d.sections[+b.dataset.copy].text;
       (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => { b.textContent = "Copied"; }, () => { b.textContent = "Copy not available here"; });
     });
+    const rd = document.getElementById("redraft");
+    if (rd) rd.onclick = () => redraftWithAgent(document.getElementById("answers").value.trim());
+    const si = document.getElementById("agent-signin");
+    if (si) si.onclick = () => TSVAI.signIn(pendingState()).catch((e) => alert("Sign-in could not start: " + e.message));
     document.getElementById("confirm").onclick = () => {
       const over = d.sections.filter((x) => x.text.length > LIMITS[x.key]);
       if (!d.rating) { alert("Choose the quarterly progress rating first."); return; }
@@ -504,12 +521,14 @@
     const all = loadRecords();
     $app.innerHTML = `
       <header class="hdr"><div class="hdr-sub">Sent records</div><h1>On this phone</h1>
-        <div class="hdr-sub">Posted to ITOMIC (simulated), kept on this phone only</div></header>
+        <div class="hdr-sub">Posted to ITOMIC (simulated), kept on this phone only</div>
+        ${aiVisible() ? `<button class="link hdr-link" id="settings">AI drafting settings</button>` : ""}</header>
       <section class="list">${all.length ? all.map((r, i) => `<details class="card rec"><summary>
           <b>${/^lead/.test(r.entity) ? esc(r.fields["Lead type"]) + ": " + esc(r.fields["Business name"] || "(no name)") : "TSV: " + esc(r.learner || (r.fields && r.fields.Learner))}</b>
           <span class="muted small">${new Date(r.createdOn).toLocaleString("en-NZ")}${r.notes ? " &middot; staff note" : ""}</span></summary>
           ${recordBody(r)}</details>`).join("") : `<p class="muted center pad">No records yet.</p>`}</section>
       ${all.length ? `<div class="actions"><button class="btn" id="clear">Clear demo records</button></div>` : ""}`;
+    const st = document.getElementById("settings"); if (st) st.onclick = () => go("#settings");
     const c = document.getElementById("clear");
     if (c) c.onclick = () => { if (confirm("Clear all demo records on this phone?")) { saveRecords([]); viewRecords(); } };
   }
@@ -540,13 +559,18 @@
       case "review": return viewReview();
       case "done": return viewDone();
       case "records": return viewRecords();
+      case "settings": return viewSettings();
       default: return viewDay();
     }
   }
 
   $tabs.querySelectorAll("button").forEach((b) => b.onclick = () => go("#" + b.dataset.tab));
   window.addEventListener("hashchange", route);
-  route();
+  // Finish any Microsoft sign-in redirect first, and restore the visit the STA was drafting before it.
+  (window.TSVAI ? TSVAI.init() : Promise.resolve(null)).catch(() => null).then((p) => {
+    if (p && p.transcript) { Object.assign(state, { mode: p.mode, eventId: p.eventId, learnerId: p.learnerId, transcript: p.transcript, seconds: p.seconds, draft: null }); if (location.hash !== p.hash) { location.hash = p.hash; return; } }
+    route();
+  });
 
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 })();

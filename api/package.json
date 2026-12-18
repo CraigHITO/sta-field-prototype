@@ -1,0 +1,9 @@
+{
+  "name": "sta-tsv-draft-api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Azure Function: turns an STA's visit transcript into the ITOMIC TSV layout using an AI model in HITO's Azure.",
+  "main": "src/functions/*.js",
+  "scripts": { "test": "node --test test/draft.test.js" },
+  "dependencies": { "@azure/functions": "^4.5.0", "@azure/identity": "^4.4.0" }
+}

@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Signing in</title></head>
+<body>
+<p>Signing in...</p>
+<!-- MSAL v5 redirect bridge: hands the Microsoft sign-in response back to the app. Nothing else runs on this page. -->
+<script src="vendor/msal-redirect-bridge.min.js"></script>
+<script>msalRedirectBridge.broadcastResponseToMainFrame().catch(function (e) { document.body.textContent = "Sign-in could not finish: " + (e && e.message ? e.message : e); });</script>
+</body>
+</html>
