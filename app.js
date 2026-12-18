@@ -106,10 +106,17 @@
       <section class="card consent"><h2>Before recording</h2>
         <label><input type="checkbox" id="c1"> Learner has agreed to this visit being recorded</label>
         <label><input type="checkbox" id="c2"> Trainer or employer present has agreed (if joining)</label></section>
-      <div class="actions"><button class="btn primary" id="start" disabled>Start TSV recording</button></div>`;
+      <div class="actions"><button class="btn primary" id="start" disabled>Start TSV recording</button>
+        <button class="btn" id="write">Type the write-up instead</button>
+        <p class="muted small center">No recording: for when you prefer not to record or there is no consent.</p></div>`;
     const c1 = document.getElementById("c1"), start = document.getElementById("start");
     c1.onchange = () => { start.disabled = !c1.checked; };
     start.onclick = () => { resetCapture(); go("#record"); };
+    document.getElementById("write").onclick = () => {
+      resetCapture();
+      state.draft = TSVRules.blankTSV({ learner: L, event: SAMPLE.events.find((e) => e.id === state.eventId), staName: SAMPLE.sta.name, visitDate: new Date() });
+      go("#review");
+    };
     bindBack();
   }
 
@@ -392,7 +399,8 @@
 
   function viewReview() {
     const isLead = state.mode === "LEAD";
-    if (!state.transcript) return go(isLead ? "#lead" : "#day");
+    const manual = !isLead && state.draft && state.draft.source === "manual";
+    if (!state.transcript && !manual) return go(isLead ? "#lead" : "#day");
     setTab(isLead ? "lead" : "day");
     if (!state.draft && !isLead && useAgent()) return draftWithAgent();
     if (!state.draft) state.draft = isLead ? draftLead(state.transcript) : draftTSV(state.transcript);
@@ -400,20 +408,21 @@
     const d = state.draft;
     const count = (k, txt) => `<span class="count ${txt.length > LIMITS[k] ? "over" : ""}" id="n-${k}">${txt.length} / ${LIMITS[k]}</span>`;
     $app.innerHTML = `
-      <header class="hdr"><button class="back" data-back="#record">&lsaquo; Transcript</button>
-        <h1>Check TSV write-up</h1><div class="hdr-sub">${esc(SAMPLE.learners[state.learnerId].name)} &middot; ${d.source === "agent" ? "AI draft from your notes" : "drafted from the transcript"}</div></header>
+      <header class="hdr"><button class="back" data-back="${manual ? "#learner/" + state.learnerId : "#record"}">&lsaquo; ${manual ? "Learner" : "Transcript"}</button>
+        <h1>${manual ? "Write TSV" : "Check TSV write-up"}</h1><div class="hdr-sub">${esc(SAMPLE.learners[state.learnerId].name)} &middot; ${manual ? "typed by you, no recording" : d.source === "agent" ? "AI draft from your notes" : "drafted from the transcript"}</div></header>
       ${agentNotice(d)}
       <section class="card"><h2>Visit details</h2><p class="muted small">Each is its own ITOMIC field.</p>
-        ${d.visit.map((v, i) => `<label class="field"><span>${esc(v[0])}</span><input data-visit="${i}" value="${esc(v[1])}"></label>`).join("")}
+        ${d.visit.map((v, i) => `<label class="field"><span>${esc(v[0])}</span><input data-visit="${i}" value="${esc(v[1])}"${i === 2 ? ' placeholder="Date only, e.g. Thursday 28 January 2027"' : ""}></label>`).join("")}
       </section>
       <section class="card"><h2>Quarterly progress</h2>
         <div class="seg">${["At Expectations", "Below Expectations"].map((r) => `<button data-rate="${r}" class="${d.rating === r ? "on" : ""}">${r}</button>`).join("")}</div>
         <p class="muted small">Set by you. Not drafted from the transcript.</p></section>
       ${d.sections.map((sec, i) => `<section class="card">
         <div class="sec-top"><h2>${i + 1}. ${esc(sec.title)}</h2>${count(sec.key, sec.text)}</div>
+        ${manual && sec.key === "outcome" ? `<p class="muted small">Add a status after each unit you covered: ${TSVRules.STATUS_TAGS.join(", ")}. Leave the status off any unit you did not discuss.</p>` : ""}
         <textarea data-sec="${i}" rows="${Math.min(18, Math.max(4, sec.text.split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 36)), 0) + 1))}">${esc(sec.text)}</textarea>
         <button class="link" data-copy="${i}">Copy this field</button></section>`).join("")}
-      ${d.staffNote ? `<section class="card staff"><h2>Staff note: not for the TSV</h2>
+      ${d.staffNote || manual ? `<section class="card staff"><h2>Staff note: not for the TSV</h2>
         <p class="muted small">For the ITOMIC Notes section and your follow-up. The TSV goes to the learner and the employer.</p>
         <textarea data-staff rows="4">${esc(d.staffNote)}</textarea></section>` : ""}
       ${d.language.length ? `<section class="card"><h2>Language note</h2><p class="muted small">Reworded. Check it still says what you meant.</p>
@@ -446,6 +455,10 @@
     document.getElementById("confirm").onclick = () => {
       const over = d.sections.filter((x) => x.text.length > LIMITS[x.key]);
       if (!d.rating) { alert("Choose the quarterly progress rating first."); return; }
+      if (manual) {
+        const empty = TSVRules.tidyManual(d);
+        if (empty.length && !confirm(empty.join(", ") + (empty.length > 1 ? " have" : " has") + " nothing written yet. Post anyway?")) { viewReview(); return; }
+      }
       if (over.length && !confirm(over.map((x) => x.title).join(", ") + " is over the ITOMIC limit. Send anyway?")) return;
       confirmSend();
     };

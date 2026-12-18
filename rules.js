@@ -259,6 +259,48 @@
     };
   }
 
-  const api = { draftTSV, normalise, clauses, nextVisit, longDate, ampm, LIMITS, PA_PARA };
+  // No recording (STA's choice, or no consent): a blank write-up in the ITOMIC layout for the STA to type into.
+  // Units come from the learner's programme so the STA only adds statuses.
+  function blankTSV(ctx) {
+    const L = ctx.learner, ev = ctx.event, visitDate = ctx.visitDate || new Date();
+    const outcome = [];
+    if (L.programmeKey === "CHD" && L.phase) outcome.push(L.phase);
+    L.units.forEach((u) => outcome.push(u.num + " - " + u.title + " - "));
+    return {
+      source: "manual",
+      phaseLine: L.programmeKey === "CHD" && L.phase ? L.phase : "",
+      visit: [
+        ["Location", ev && ev.location ? ev.location : ""],
+        ["Visit date and time", longDate(visitDate) + " - " + (ev ? ampm(ev.start) : "")],
+        ["Next visit date", ""]
+      ],
+      auto: [["Learner name", L.name], ["Training programme", L.programme], ["STA", ctx.staName || ""], ["Trainer/Employer", L.employerContact || ""], ["Finals cohort", "[AUTOPOPULATED]"]],
+      sections: [
+        { key: "outcome", title: "POST VISIT OUTCOME", text: outcome.join("\n") },
+        { key: "review", title: "REVIEW OF PREVIOUS THREE MONTHS", text: "IN SALON\n- \n\nTRAINING\n- " },
+        { key: "plan", title: "PLAN FOR THE COMING THREE MONTH PERIOD", text: "TRAINING PLAN\n- \n\n" + PA_PARA }
+      ],
+      staffNote: "", language: [], unplaced: [], strengthen: []
+    };
+  }
+
+  // Before posting a typed write-up: drop empty bullets and the trailing " - " on unit lines left without a status,
+  // and report which fields still have nothing of the STA's own in them.
+  function tidyManual(d) {
+    const empty = [];
+    d.sections.forEach((sec) => {
+      let lines = sec.text.split("\n").filter((l) => !/^\s*-\s*$/.test(l)).map((l) => l.replace(/\s+-\s*$/, "").replace(/\s+$/, ""));
+      // A heading with nothing under it goes too.
+      lines = lines.filter((l, i) => !(/^(IN SALON|TRAINING|TRAINING PLAN)$/.test(l.trim()) && !(lines[i + 1] || "").trim()));
+      sec.text = lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+      const own = lines.filter((l) => l.trim() && !/^(IN SALON|TRAINING|TRAINING PLAN)$/.test(l.trim()) && l.trim() !== PA_PARA && !(d.phaseLine && l.trim() === d.phaseLine) && !/^\d{5} - [^-]+$/.test(l.trim()));
+      if (!own.length) empty.push(sec.title);
+    });
+    return empty;
+  }
+
+  const STATUS_TAGS = ["NEEDS TO DO", "IN PROGRESS", "IN FOR GRADING", "ATTESTATION FORM DONE", "HAS DONE", "COMPLETED"];
+
+  const api = { draftTSV, blankTSV, tidyManual, STATUS_TAGS, normalise, clauses, nextVisit, longDate, ampm, LIMITS, PA_PARA };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.TSVRules = api;
 })(typeof self !== "undefined" ? self : this);

@@ -83,3 +83,22 @@ test("fields stay within the ITOMIC limits and end with the practical assessment
     assert.ok(sec(d, "plan").endsWith(R.PA_PARA));
   }
 });
+
+test("no recording: blank write-up in the ITOMIC layout, tidied before posting", () => {
+  const d = R.blankTSV({ learner: S.learners.L1, event: S.events.find((e) => e.learnerId === "L1"), staName: "Sample STA", visitDate: VISIT });
+  assert.strictEqual(d.source, "manual");
+  assert.strictEqual(d.visit[0][1], "Studio Sample, 12 Example St, Petone");
+  assert.strictEqual(d.visit[1][1], "Thursday 17 December 2026 - 9.30am");
+  assert.strictEqual(d.visit[2][1], "");
+  assert.strictEqual(sec(d, "outcome"), "Q3 - Phase 2 (sample phase line)\n99021 - Colour correction (sample) - \n99022 - Advanced cutting (sample) - \n99023 - Salon consultation (sample) - ");
+  assert.ok(sec(d, "plan").endsWith(R.PA_PARA));
+  // Nothing typed yet: all three fields reported empty.
+  assert.deepStrictEqual(R.tidyManual(JSON.parse(JSON.stringify(d))), d.sections.map((s) => s.title));
+  // Typed into two fields.
+  d.sections[0].text = d.sections[0].text.replace("99021 - Colour correction (sample) - ", "99021 - Colour correction (sample) - IN FOR GRADING");
+  d.sections[1].text = "IN SALON\n- Six colour clients a week\n\nTRAINING\n- ";
+  const empty = R.tidyManual(d);
+  assert.deepStrictEqual(empty, ["PLAN FOR THE COMING THREE MONTH PERIOD"]);
+  assert.strictEqual(sec(d, "outcome"), "Q3 - Phase 2 (sample phase line)\n99021 - Colour correction (sample) - IN FOR GRADING\n99022 - Advanced cutting (sample)\n99023 - Salon consultation (sample)");
+  assert.strictEqual(sec(d, "review"), "IN SALON\n- Six colour clients a week");
+});

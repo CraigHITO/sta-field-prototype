@@ -30,6 +30,8 @@ Decision (Craig, 18 December 2026): test with STAs using phone-only drafting (no
 - Spoken cue words steer the draft and stick until the next cue: "In salon", "Training", "Plan", "Next visit", "Staff note". A tip on the record screen tells the STA this.
 - Next visit understood as "in six weeks", "in a fortnight", "Thursday", "14th of January at 2".
 - Judgement words with no safe rewording are kept out of the fields and listed to check. Anything the rules cannot place is shown under "Not placed", never dropped.
+- No recording: "Type the write-up instead" on the learner card (for when the STA prefers not to record or there is no consent). Opens the same check and post screen with the three ITOMIC fields laid out and the learner's units listed; the STA adds statuses and bullets. Empty bullets are tidied before posting, and the STA is warned if a field has nothing written.
+- Next visit date is date only (Craig, 18 December 2026).
 
 ## Parked: AI drafting in HITO's Azure
 Built and kept in the repo, switched off and hidden (open the app with `?ai=1` to see its settings). Format rules in `api/src/prompt.js`, Azure Function in `api/`, app side in `ai.js`, setup in SETUP-AI.md. Not tested against a real model.
