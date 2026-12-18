@@ -6,7 +6,7 @@
 
   const $app = document.getElementById("app");
   const $tabs = document.getElementById("tabs");
-  const STORE_KEY = "sta-proto-records-v1";
+  const STORE_KEY = "sta-proto-records-v2";
 
   const state = {
     mode: "TSV",          // "TSV" or "LEAD"
@@ -48,17 +48,17 @@
             <div class="time">${e.start}<br><span>${e.end}</span></div>
             <div class="body"><div class="src">ITOMIC &middot; ${e.type}</div>
               <div class="title">${esc(L.name)}</div>
-              <div class="sub">${esc(L.employer)}</div>
               <div class="sub">${esc(e.location)}</div>${flag}</div>
             <div class="chev">&rsaquo;</div></button>`;
       }
       return `${travel}<div class="event outlook">
           <div class="time">${e.start}<br><span>${e.end}</span></div>
           <div class="body"><div class="src">Outlook</div><div class="title">${esc(e.title)}</div>
-          <div class="sub">${esc(e.location)}</div></div></div>`;
+          <div class="sub">${esc(e.location)}</div>
+          ${e.teamsMeetingId ? `<div class="small muted">Meeting ID ${esc(e.teamsMeetingId)}</div><button class="teams" data-teams="${e.id}">Join in Teams</button>` : ""}</div></div>`;
     }).join("");
     $app.innerHTML = `
-      <header class="hdr"><div class="hdr-sub">My day</div><h1>${todayLabel()}</h1>
+      <header class="hdr"><img class="logo" src="icons/logo-white.png" alt="HITO"><div class="hdr-sub">My day</div><h1>${todayLabel()}</h1>
         <div class="hdr-sub">${esc(SAMPLE.sta.name)} &middot; ${esc(SAMPLE.sta.region)}</div></header>
       <div class="legend"><span class="dot itomic"></span>ITOMIC visit <span class="dot outlook"></span>Outlook</div>
       <section class="list">${rows}</section>`;
@@ -66,36 +66,49 @@
       const ev = SAMPLE.events.find((x) => x.id === b.dataset.ev);
       state.eventId = ev.id; go("#learner/" + ev.learnerId);
     });
+    // Live version: open the meeting's Teams join link from Outlook (Graph onlineMeeting.joinUrl), which opens the Teams app.
+    $app.querySelectorAll("[data-teams]").forEach((b) => b.onclick = () => {
+      const ev = SAMPLE.events.find((x) => x.id === b.dataset.teams);
+      alert("Prototype: this would open the Teams app and join meeting ID " + ev.teamsMeetingId + ".");
+    });
   }
 
   // ---------- Learner card ----------
+  // Pre-visit brief follows the live "TSV Brief" Copilot Studio agent (Craig, 18 Dec 2026).
+  // Never shows the learner's email or employer.
   function viewLearner(id) {
     setTab("day");
     const L = SAMPLE.learners[id];
     if (!L) return go("#day");
     state.learnerId = id; state.mode = "TSV";
-    const pct = Math.round((L.unitsDone / L.unitsTotal) * 100);
+    const B = L.brief, P = B.programme;
+    const over = P.status === "Continuing" && new Date(P.expectedEnd) < new Date();
+    const row = (k, v) => v ? `<div class="row"><span>${esc(k)}</span><b>${esc(v)}</b></div>` : "";
     $app.innerHTML = `
       <header class="hdr"><button class="back" data-back="#day">&lsaquo; My day</button>
-        <h1>${esc(L.name)}</h1><div class="hdr-sub">${esc(L.programme)}</div></header>
-      <section class="card">
-        <div class="row"><span>Employer</span><b>${esc(L.employer)}</b></div>
-        <div class="row"><span>Contact</span><b>${esc(L.employerContact)}</b></div>
-        <div class="row"><span>Started</span><b>${esc(L.started)}</b></div>
-      </section>
-      <section class="card"><h2>Progress</h2>
-        <div class="bar"><div style="width:${pct}%"></div></div>
-        <div class="muted">${L.unitsDone} of ${L.unitsTotal} units complete</div>
-        <h3>Units due</h3><ul>${L.unitsDue.map((u) => `<li>${esc(u)}</li>`).join("")}</ul></section>
-      <section class="card"><h2>Last visit, ${esc(L.lastVisit.date)}</h2><p>${esc(L.lastVisit.notes)}</p></section>
-      <section class="card"><h2>Open concerns</h2>${L.concerns.length ? `<ul>${L.concerns.map((c) => `<li class="warn-text">${esc(c)}</li>`).join("")}</ul>` : `<p class="muted">None</p>`}</section>
+        <div class="hdr-sub">Learner TSV prep</div><h1>${esc(L.name)}</h1></header>
+      <section class="card"><h2>Learner</h2>
+        ${row("Name", L.name)}${row("Notes", B.notes)}${row("Finals cohort", B.finalsCohort)}</section>
+      <section class="card"><h2>Programme</h2>
+        ${row("Programme", P.name)}${row("Start date", P.start)}${row("Status", P.status)}
+        ${row("Units remaining", String(P.unitsRemaining))}${row("Credits remaining", String(P.creditsRemaining))}
+        ${P.unitsRemaining < 5 ? `<p class="flagline">Flag: fewer than 5 units. Prepare for Finals.</p>` : ""}
+        ${over ? `<p class="flagline">Over duration. Expected completion was ${esc(P.expectedEnd)}.</p>` : ""}
+        <p class="small">Last completed unit: ${B.lastCompleted ? esc(B.lastCompleted.name + " (" + B.lastCompleted.credits + " credits) - reported " + B.lastCompleted.reported) : "none reported"}</p>
+        ${B.workshop ? `<p class="small">Upcoming workshop: ${esc(B.workshop)}</p>` : ""}</section>
+      <section class="card"><h2>Tracker</h2>
+        <p class="small">${B.tracker ? "Latest element: " + esc(B.tracker.element + " - " + B.tracker.outcome + " - " + B.tracker.date) : "No completed element on record"}</p></section>
+      <section class="card"><h2>Last TSV notes</h2>
+        ${B.lastTSV ? `<p class="small"><b>${esc(B.lastTSV.date)}</b> &middot; ${esc(B.lastTSV.rating)}</p><p>${esc(B.lastTSV.summary)}</p>` : `<p class="muted">None on record</p>`}</section>
+      <section class="card"><h2>Recent notes</h2>
+        ${B.recent.length ? `<ul>${B.recent.map((n) => `<li>${esc(n[0])} - ${esc(n[1])}: ${esc(n[2])}</li>`).join("")}</ul>` : `<p class="muted small">No notes in the last 90 days</p>`}
+        ${B.older.length ? `<h3>Older (last 12 months)</h3><ul>${B.older.map((o) => `<li>${esc(o)}</li>`).join("")}</ul>` : ""}</section>
       <section class="card consent"><h2>Before recording</h2>
         <label><input type="checkbox" id="c1"> Learner has agreed to this visit being recorded</label>
-        <label><input type="checkbox" id="c2"> Employer representative present has agreed (if joining)</label></section>
+        <label><input type="checkbox" id="c2"> Trainer or employer present has agreed (if joining)</label></section>
       <div class="actions"><button class="btn primary" id="start" disabled>Start TSV recording</button></div>`;
-    const c1 = document.getElementById("c1"), c2 = document.getElementById("c2"), start = document.getElementById("start");
-    const upd = () => { start.disabled = !c1.checked; };
-    c1.onchange = upd; c2.onchange = upd;
+    const c1 = document.getElementById("c1"), start = document.getElementById("start");
+    c1.onchange = () => { start.disabled = !c1.checked; };
     start.onclick = () => { resetCapture(); go("#record"); };
     bindBack();
   }
@@ -154,7 +167,7 @@
     tx.oninput = () => { state.transcript = tx.value; finalText = tx.value; };
     document.getElementById("sample").onclick = () => {
       stopRec();
-      state.transcript = finalText = SAMPLE.sampleTranscripts[isLead ? "LEAD" : "TSV"];
+      state.transcript = finalText = SAMPLE.sampleTranscripts[isLead ? "LEAD" : state.learnerId];
       tx.value = state.transcript;
       if (!state.seconds) state.seconds = isLead ? 74 : 1260;
       const t = document.getElementById("timer"); if (t) t.textContent = mmss(state.seconds);
@@ -219,31 +232,129 @@
     return out;
   }
 
+  // TSV write-up follows the live "TSV write up" Copilot Studio agent (Craig, 18 Dec 2026):
+  // visit details (3 own fields) + exactly three ITOMIC memo fields, 4,000 characters max each.
+  const LIMITS = { outcome: 3900, review: 3850, plan: 3700 };
+  const PA_PARA = "If you are booked into a Practical Assessment, you will receive a confirmation email with your venue, start time, equipment list, practical assessment guidelines and consultation forms.";
+  // Rule 3: sensitive employment matters stay out of the TSV and go to a staff note.
+  const SENSITIVE = /\b(cut (my|his|her|their|the) hours|hours (were |got )?cut|reduced hours|second job|pay|paid|wages?|disciplin\w*|warning|dismiss\w*|redundan\w*|grievance|bull(y|ied|ying)|harass\w*|injur\w*|unsafe|incident|stress(ed)?|anxious|not coping|isn't always someone to supervise|no supervisor|unsupervised)\b/i;
+  // Rule 1 and 2: reword characterisations, keep the observation, flag every change.
+  const REWORD = [
+    [/\b(is|was) a bit lazy with\b/i, "$1 still building the habit of"],
+    [/\b(is|was) lazy\b/i, "$1 less consistent"],
+    [/\bdoesn't care about\b/i, "needs support to prioritise"],
+    [/\b(useless|hopeless) at\b/i, "still developing"],
+    [/\ba waste of time\b/i, "not yet effective"]
+  ];
+  const STATUS = [
+    [/\b(completed|signed off|finished|passed)\b/i, "COMPLETED"],
+    [/\bin for grading|handed in|submitted\b/i, "IN FOR GRADING"],
+    [/\battestation form (is )?done\b/i, "ATTESTATION FORM DONE"],
+    [/\b(needs to|still to|still needs|to do|next)\b/i, "NEEDS TO DO"],
+    [/\b(is|are|was|been) done\b/i, "HAS DONE"],
+    [/\b(started|practising|practicing|in progress|working on)\b/i, "IN PROGRESS"]
+  ];
+  const PARTS = /\b(theory|practical|portfolio|COE|case study|verification|assessment)\b/gi;
+  const numWords = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, ten: 10, twelve: 12 };
+
+  function longDate(d) { return d.toLocaleDateString("en-NZ", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).replace(/,/g, ""); }
+  function ampm(hhmm) { if (!hhmm) return ""; let [h, m] = hhmm.split(":").map(Number); const p = h >= 12 ? "pm" : "am"; h = h % 12 || 12; return h + "." + String(m).padStart(2, "0") + p; }
+  function statusOf(s) { for (const [re, tag] of STATUS) if (re.test(s)) return tag; return ""; }
+  function bullets(list) { return list.map((x) => "- " + x).join("\n"); }
+
   function draftTSV(t) {
     const ss = sentences(t);
     const L = SAMPLE.learners[state.learnerId];
     const ev = SAMPLE.events.find((e) => e.id === state.eventId);
-    const units = Array.from(new Set((t.match(/unit \d+/gi) || []).map((u) => u.replace(/^u/, "U"))));
-    const done = units.filter((u) => new RegExp(u + "[^.]*?(finished|complete|passed|signed off)|(finished|completed|passed)[^.]*?" + u, "i").test(t));
-    const weeks = (t.match(/(?:in|every) (\w+) weeks?/i) || [])[1];
-    const numWords = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, eight: 8 };
-    const w = weeks ? (numWords[weeks.toLowerCase()] || parseInt(weeks, 10) || 6) : 6;
+    const strengthen = [], language = [], staff = [];
+    const used = new Set();
+
+    // Rule 3 first: anything sensitive is taken out of the TSV.
+    ss.forEach((s, i) => { if (SENSITIVE.test(s)) { staff.push(s); used.add(i); } });
+
+    // Rule 1, 2, 4: reword and log.
+    const clean = ss.map((s, i) => {
+      if (used.has(i)) return s;
+      let out = s;
+      REWORD.forEach(([re, rp]) => { out = out.replace(re, rp); });
+      if (out !== s) language.push({ from: s, to: out });
+      return out;
+    });
+
+    const isPlan = (s) => /\b(plan|agreed|next (three|3) months|focus|will|book|next visit|before graduation)\b/i.test(s);
+    // 1. POST VISIT OUTCOME: unit checklist.
+    const lines = [];
+    if (L.programmeKey === "CHD" && L.phase) lines.push(L.phase);
+    const mentioned = [];
+    L.units.forEach((u) => {
+      const hits = clean.filter((s, i) => !used.has(i) && !isPlan(s) && (s.includes(u.num) || u.key.test(s)));
+      if (!hits.length) return;
+      mentioned.push(u.num);
+      clean.forEach((s, i) => { if (hits.includes(s)) used.add(i); });
+      const text = hits.join(" ");
+      const parts = [];
+      text.split(/,| and |\. /).forEach((chunk) => {
+        const m = chunk.match(PARTS); const st = statusOf(chunk);
+        if (m && st && !parts.some((p) => p.startsWith(m[0].toLowerCase()))) parts.push(m[0].toLowerCase() + " - " + st);
+      });
+      const st = parts.length ? "" : statusOf(text);
+      lines.push(u.num + " - " + u.title + (st ? " - " + st : ""));
+      parts.forEach((p) => lines.push("   - " + p.charAt(0).toUpperCase() + p.slice(1)));
+    });
+    const known = new Set(L.units.map((u) => u.num));
+    Array.from(new Set(t.match(/\b\d{5}\b/g) || [])).filter((n) => !known.has(n)).forEach((n) => {
+      lines.push(n + " - NOT FOUND in the current unit lists - check the number for a typo");
+      strengthen.push("Unit " + n + " is not in the unit lists. Check the number.");
+    });
+    const completed = lines.some((l) => /COMPLETED/.test(l));
+    if (!completed) { lines.push("Unit standards completed since previous visit: [TO CONFIRM]"); strengthen.push("Unit standards completed since the previous visit"); }
+    const outstanding = L.units.filter((u) => !mentioned.includes(u.num));
+    if (outstanding.length) {
+      lines.push("", "Drawn from the programme guide - confirm with the learner.");
+      outstanding.forEach((u) => lines.push(u.num + " - " + u.title + " - NEEDS TO DO"));
+    }
+
+    // 2. REVIEW and 3. PLAN.
+    const free = clean.map((s, i) => (used.has(i) ? null : s)).filter(Boolean)
+      .filter((s) => !/copy of this report|thanks for having me|^kia ora|^visit with/i.test(s));
+    const isTraining = (s) => /\b(training|workshop|session|education|course|mannequin|model)\b/i.test(s);
+    const isSalon = (s) => /\b(floor|clients?|walk-ins?|booked|services?|blow dr\w*|doing about|owner|manager|employer|trainer|said)\b/i.test(s);
+    const plan = free.filter(isPlan).filter((s) => !/^next visit/i.test(s));
+    const training = free.filter((s) => !isPlan(s) && isTraining(s));
+    const salon = free.filter((s) => !isPlan(s) && !isTraining(s) && isSalon(s));
+    const trim = (s) => s.replace(/\.$/, "");
+    const review = [];
+    if (salon.length) review.push("IN SALON", bullets(salon.map(trim))); else strengthen.push("What the learner is doing on the floor (IN SALON)");
+    if (training.length) review.push((review.length ? "\n" : "") + "TRAINING", bullets(training.map(trim))); else strengthen.push("Training or workshops done since the last visit");
+    const planOut = [];
+    if (plan.length) planOut.push("TRAINING PLAN", bullets(plan.map(trim))); else strengthen.push("Training focus for the next three months");
+    if (!/workshop/i.test(plan.join(" "))) strengthen.push("Upcoming HITO workshops (name, date, venue)");
+    planOut.push("", PA_PARA);
+
+    // Visit details: own ITOMIC fields, not repeated in the sections.
+    const visitDate = new Date();
+    const wk = (t.match(/next visit in (\w+) weeks?/i) || [])[1];
+    const weeks = wk ? (numWords[wk.toLowerCase()] || parseInt(wk, 10)) : 0;
+    let next = "[TO CONFIRM]";
+    if (weeks) { const d = new Date(visitDate); d.setDate(d.getDate() + weeks * 7); next = longDate(d) + " - time [TO CONFIRM]"; }
+    else strengthen.unshift("Next visit date");
+    if (staff.length) strengthen.push("Check the staff note: it is kept out of the TSV");
+
     return {
-      fields: [
-        ["Learner", L.name, false],
-        ["Employer", L.employer, false],
-        ["Visit date", nzDate(new Date()), false],
-        ["Visit type", "Training Support Visit (TSV)", false],
-        ["Start time", ev ? ev.start : "", false],
-        ["Duration (min)", String(Math.max(1, Math.round(state.seconds / 60))), true],
-        ["Progress since last visit", pick(ss, /\b(unit|finish|complet|assess|practis|progress)/i).join(" "), true],
-        ["Units completed this period", done.join(", ") || "None stated", true],
-        ["Plan to next visit", pick(ss, /\b(next|agreed|plan|goal|will|a week|per week)\b/i).filter((s) => !/copy of this report/i.test(s)).join(" "), true],
-        ["Learner wellbeing", pick(ss, FLAG_RULES[0].re).join(" ") || "No concerns raised", true],
-        ["Employer comments", pick(ss, /\b(manager|employer|owner|boss|shop|salon)\b/i).filter((s) => !/copy of this report/i.test(s)).join(" "), true],
-        ["Next visit due", nzDate(addDays(w * 7)), true],
-        ["Recording consent", "Learner agreed before recording", false]
-      ]
+      visit: [
+        ["Location", ev ? ev.location : "[TO CONFIRM]"],
+        ["Visit date and time", longDate(visitDate) + " - " + (ev ? ampm(ev.start) : "[TO CONFIRM]")],
+        ["Next visit date", next]
+      ],
+      auto: [["Learner name", L.name], ["Training programme", L.programme], ["STA", SAMPLE.sta.name], ["Trainer/Employer", L.employerContact], ["Finals cohort", "[AUTOPOPULATED]"]],
+      sections: [
+        { key: "outcome", title: "POST VISIT OUTCOME", text: lines.join("\n") },
+        { key: "review", title: "REVIEW OF PREVIOUS THREE MONTHS", text: review.join("\n") },
+        { key: "plan", title: "PLAN FOR THE COMING THREE MONTH PERIOD", text: planOut.join("\n") }
+      ],
+      staffNote: staff.join(" "),
+      language,
+      strengthen: strengthen.slice(0, 6)
     };
   }
 
@@ -276,46 +387,93 @@
     const isLead = state.mode === "LEAD";
     if (!state.transcript) return go(isLead ? "#lead" : "#day");
     setTab(isLead ? "lead" : "day");
-    if (!state.draft) {
-      state.draft = isLead ? draftLead(state.transcript) : draftTSV(state.transcript);
-      state.flags = isLead ? [] : buildFlags(sentences(state.transcript));
-    }
-    const flagsHtml = isLead ? "" : `<section class="card"><h2>Concerns flagged (${state.flags.length})</h2>
-        ${state.flags.length ? state.flags.map((f, i) => `<div class="flag ${f.keep ? "" : "off"}">
-          <div class="flag-top"><b>${esc(f.cat)}</b>
-          <label class="small"><input type="checkbox" data-flag="${i}" ${f.keep ? "checked" : ""}> Keep</label></div>
-          <div class="quote">&ldquo;${esc(f.quote)}&rdquo;</div></div>`).join("") : `<p class="muted">No concerns found. Check the transcript before confirming.</p>`}
-        <p class="muted small">Flags are suggestions. Untick any that are wrong. Kept flags go into the TSV as concerns.</p></section>`;
+    if (!state.draft) state.draft = isLead ? draftLead(state.transcript) : draftTSV(state.transcript);
+    if (isLead) return viewReviewLead();
+    const d = state.draft;
+    const count = (k, txt) => `<span class="count ${txt.length > LIMITS[k] ? "over" : ""}" id="n-${k}">${txt.length} / ${LIMITS[k]}</span>`;
     $app.innerHTML = `
       <header class="hdr"><button class="back" data-back="#record">&lsaquo; Transcript</button>
-        <h1>Check ${isLead ? "lead" : "TSV"} notes</h1><div class="hdr-sub">Drafted from the transcript. Edit anything that is wrong.</div></header>
-      ${flagsHtml}
-      <section class="card"><h2>${isLead ? "ITOMIC lead" : "ITOMIC TSV"} fields</h2>
+        <h1>Check TSV write-up</h1><div class="hdr-sub">${esc(SAMPLE.learners[state.learnerId].name)} &middot; drafted from the transcript</div></header>
+      <section class="card"><h2>Visit details</h2><p class="muted small">Each is its own ITOMIC field.</p>
+        ${d.visit.map((v, i) => `<label class="field"><span>${esc(v[0])}</span><input data-visit="${i}" value="${esc(v[1])}"></label>`).join("")}
+      </section>
+      <section class="card"><h2>Quarterly progress</h2>
+        <div class="seg">${["At Expectations", "Below Expectations"].map((r) => `<button data-rate="${r}" class="${d.rating === r ? "on" : ""}">${r}</button>`).join("")}</div>
+        <p class="muted small">Set by you. Not drafted from the transcript.</p></section>
+      ${d.sections.map((sec, i) => `<section class="card">
+        <div class="sec-top"><h2>${i + 1}. ${esc(sec.title)}</h2>${count(sec.key, sec.text)}</div>
+        <textarea data-sec="${i}" rows="${Math.min(18, Math.max(4, sec.text.split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 36)), 0) + 1))}">${esc(sec.text)}</textarea>
+        <button class="link" data-copy="${i}">Copy this field</button></section>`).join("")}
+      ${d.staffNote ? `<section class="card staff"><h2>Staff note: not for the TSV</h2>
+        <p class="muted small">For the ITOMIC Notes section and your follow-up. The TSV goes to the learner and the employer.</p>
+        <textarea data-staff rows="4">${esc(d.staffNote)}</textarea></section>` : ""}
+      ${d.language.length ? `<section class="card"><h2>Language note</h2><p class="muted small">Reworded. Check it still says what you meant.</p>
+        <ul>${d.language.map((l) => `<li><s>${esc(l.from)}</s><br>${esc(l.to)}</li>`).join("")}</ul></section>` : ""}
+      ${d.strengthen.length ? `<section class="card"><h2>To strengthen this draft</h2><ol>${d.strengthen.map((x) => `<li>${esc(x)}</li>`).join("")}</ol></section>` : ""}
+      <details class="card"><summary class="muted small">Filled automatically by ITOMIC</summary>
+        ${d.auto.map((a) => `<div class="row"><span>${esc(a[0])}</span><b>${esc(a[1])}</b></div>`).join("")}</details>
+      <div class="actions"><button class="btn primary" id="confirm">Post to ITOMIC</button>
+        <p class="muted small center">Prototype: nothing is sent.</p></div>`;
+    bindBack();
+    $app.querySelectorAll("[data-visit]").forEach((x) => x.oninput = () => { d.visit[+x.dataset.visit][1] = x.value; });
+    $app.querySelectorAll("[data-sec]").forEach((x) => x.oninput = () => {
+      const sec = d.sections[+x.dataset.sec]; sec.text = x.value;
+      const n = document.getElementById("n-" + sec.key); n.textContent = x.value.length + " / " + LIMITS[sec.key]; n.classList.toggle("over", x.value.length > LIMITS[sec.key]);
+    });
+    $app.querySelectorAll("[data-rate]").forEach((b) => b.onclick = () => { d.rating = b.dataset.rate; $app.querySelectorAll("[data-rate]").forEach((x) => x.classList.toggle("on", x === b)); });
+    const st = $app.querySelector("[data-staff]"); if (st) st.oninput = () => { d.staffNote = st.value; };
+    $app.querySelectorAll("[data-copy]").forEach((b) => b.onclick = () => {
+      const txt = d.sections[+b.dataset.copy].text;
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => { b.textContent = "Copied"; }, () => { b.textContent = "Copy not available here"; });
+    });
+    document.getElementById("confirm").onclick = () => {
+      const over = d.sections.filter((x) => x.text.length > LIMITS[x.key]);
+      if (!d.rating) { alert("Choose the quarterly progress rating first."); return; }
+      if (over.length && !confirm(over.map((x) => x.title).join(", ") + " is over the ITOMIC limit. Send anyway?")) return;
+      confirmSend();
+    };
+  }
+
+  function viewReviewLead() {
+    $app.innerHTML = `
+      <header class="hdr"><button class="back" data-back="#record">&lsaquo; Transcript</button>
+        <h1>Check lead notes</h1><div class="hdr-sub">Drafted from the transcript. Edit anything that is wrong.</div></header>
+      <section class="card"><h2>ITOMIC lead fields</h2>
         ${state.draft.fields.map((f, i) => `<label class="field"><span>${esc(f[0])}</span>
           ${f[2] ? `<textarea data-field="${i}" rows="${Math.min(8, Math.max(1, Math.ceil(String(f[1]).length / 34)))}">${esc(f[1])}</textarea>` : `<div class="fixed">${esc(f[1])}</div>`}</label>`).join("")}
-        <p class="muted small">Field list is a placeholder until the ITOMIC ${isLead ? "lead" : "TSV"} schema is confirmed.</p></section>
-      <div class="actions"><button class="btn primary" id="confirm">Confirm and send to ITOMIC</button>
-        <p class="muted small center">Prototype: nothing is sent. You will see the record that would be loaded.</p></div>`;
+        <p class="muted small">Lead field list is a placeholder until the ITOMIC lead form is confirmed.</p></section>
+      <div class="actions"><button class="btn primary" id="confirm">Post to ITOMIC</button>
+        <p class="muted small center">Prototype: nothing is sent.</p></div>`;
     bindBack();
-    $app.querySelectorAll("[data-flag]").forEach((c) => c.onchange = () => { state.flags[+c.dataset.flag].keep = c.checked; c.closest(".flag").classList.toggle("off", !c.checked); });
     $app.querySelectorAll("[data-field]").forEach((t) => t.oninput = () => { state.draft.fields[+t.dataset.field][1] = t.value; });
     document.getElementById("confirm").onclick = confirmSend;
   }
 
   function confirmSend() {
     const isLead = state.mode === "LEAD";
-    const rec = {
-      entity: isLead ? "lead (placeholder name)" : "tsv (placeholder name)",
-      simulated: true,
-      createdOn: new Date().toISOString(),
-      createdBy: SAMPLE.sta.name,
-      fields: Object.fromEntries(state.draft.fields.map((f) => [f[0], f[1]]))
+    const d = state.draft;
+    const rec = isLead ? {
+      entity: "lead (ITOMIC table name TBC)",
+      fields: Object.fromEntries(d.fields.map((f) => [f[0], f[1]]))
+    } : {
+      entity: "oa_trainingsitevisit",
+      learner: SAMPLE.learners[state.learnerId].name,
+      visitDetails: Object.fromEntries(d.visit),
+      fields: {
+        oa_quarterlyprogress: d.rating,
+        oas_postvisitoutcome2: d.sections[0].text,
+        oas_previous3mthperiodreview: d.sections[1].text,
+        oas_planofthecoming3monthperiod2: d.sections[2].text
+      },
+      action: "Update the scheduled visit. Status stays Scheduled until the STA checks it and marks it Completed in ITOMIC, which starts the flow to TEC.",
+      columnNamesTBC: "Location and next visit date columns",
+      notes: d.staffNote || undefined,
+      autopopulatedByITOMIC: d.auto.map((a) => a[0]),
+      employerCopy: "ITOMIC sends the learner and employer a copy after processing"
     };
-    if (!isLead) {
-      rec.learnerId = state.learnerId;
-      rec.concerns = state.flags.filter((f) => f.keep).map((f) => ({ category: f.cat, evidence: f.quote }));
-      rec.employerCopy = "ITOMIC sends the employer a copy after processing";
-    }
+    rec.simulated = true;
+    rec.createdOn = new Date().toISOString();
+    rec.createdBy = SAMPLE.sta.name;
     rec.transcript = state.transcript;
     const all = loadRecords(); all.unshift(rec); saveRecords(all);
     state.lastRecord = rec;
@@ -328,10 +486,14 @@
     if (!r) return go("#day");
     const isLead = /^lead/.test(r.entity);
     setTab(isLead ? "lead" : "day");
+    const next = isLead
+      ? `<p>The lead is in the leads area in ITOMIC.</p>`
+      : `<p>Your write-up is on <b>${esc(r.learner)}</b>'s scheduled visit in ITOMIC. It is not complete yet.</p>
+         <h3>Next, in ITOMIC</h3>
+         <ol><li>Open the scheduled visit.</li><li>Check the write-up.</li><li>Mark it <b>Completed</b>. This starts the flow that reports to TEC and sends the learner and employer their copy.</li></ol>`;
     $app.innerHTML = `
-      <header class="hdr ok"><h1>Ready for ITOMIC</h1><div class="hdr-sub">Simulated. Nothing has been sent.</div></header>
-      <section class="card"><h2>Record that would be loaded</h2>
-        <pre>${esc(JSON.stringify(r, null, 2))}</pre></section>
+      <header class="hdr ok"><h1>Posted to ITOMIC</h1><div class="hdr-sub">Prototype: simulated, nothing has been sent.</div></header>
+      <section class="card"><h2>What happens next</h2>${next}</section>
       <div class="actions"><button class="btn primary" id="home">${isLead ? "New lead" : "Back to My day"}</button></div>`;
     document.getElementById("home").onclick = () => { resetCapture(); go(isLead ? "#lead" : "#day"); };
   }
@@ -342,14 +504,23 @@
     const all = loadRecords();
     $app.innerHTML = `
       <header class="hdr"><div class="hdr-sub">Sent records</div><h1>On this phone</h1>
-        <div class="hdr-sub">Simulated sends, kept on this phone only</div></header>
+        <div class="hdr-sub">Posted to ITOMIC (simulated), kept on this phone only</div></header>
       <section class="list">${all.length ? all.map((r, i) => `<details class="card rec"><summary>
-          <b>${/^lead/.test(r.entity) ? esc(r.fields["Lead type"]) + ": " + esc(r.fields["Business name"] || "(no name)") : "TSV: " + esc(r.fields.Learner)}</b>
-          <span class="muted small">${new Date(r.createdOn).toLocaleString("en-NZ")}${r.concerns && r.concerns.length ? " &middot; " + r.concerns.length + " concern(s)" : ""}</span></summary>
-          <pre>${esc(JSON.stringify(r, null, 2))}</pre></details>`).join("") : `<p class="muted center pad">No records yet.</p>`}</section>
+          <b>${/^lead/.test(r.entity) ? esc(r.fields["Lead type"]) + ": " + esc(r.fields["Business name"] || "(no name)") : "TSV: " + esc(r.learner || (r.fields && r.fields.Learner))}</b>
+          <span class="muted small">${new Date(r.createdOn).toLocaleString("en-NZ")}${r.notes ? " &middot; staff note" : ""}</span></summary>
+          ${recordBody(r)}</details>`).join("") : `<p class="muted center pad">No records yet.</p>`}</section>
       ${all.length ? `<div class="actions"><button class="btn" id="clear">Clear demo records</button></div>` : ""}`;
     const c = document.getElementById("clear");
     if (c) c.onclick = () => { if (confirm("Clear all demo records on this phone?")) { saveRecords([]); viewRecords(); } };
+  }
+
+  function recordBody(r) {
+    if (/^lead/.test(r.entity)) return Object.entries(r.fields).map(([k, v]) => `<div class="row"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("");
+    const f = r.fields, labels = [["Quarterly progress", f.oa_quarterlyprogress], ["Post visit outcome", f.oas_postvisitoutcome2], ["Review of previous three months", f.oas_previous3mthperiodreview], ["Plan for the coming three month period", f.oas_planofthecoming3monthperiod2]];
+    return Object.entries(r.visitDetails || {}).map(([k, v]) => `<div class="row"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")
+      + labels.map(([k, v]) => `<h3>${k}</h3><p class="small" style="white-space:pre-wrap">${esc(v)}</p>`).join("")
+      + (r.notes ? `<h3>Staff note (ITOMIC Notes)</h3><p class="small" style="white-space:pre-wrap">${esc(r.notes)}</p>` : "")
+      + `<p class="muted small">Waiting for you to check and mark Completed in ITOMIC.</p>`;
   }
 
   // ---------- routing ----------
